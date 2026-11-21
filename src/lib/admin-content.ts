@@ -1,5 +1,6 @@
 import type { PostgrestError } from "@supabase/supabase-js"
 import type { Database } from "./database.types"
+import { readIdentityRows } from "./identity-rows"
 import { type MediaFormat, mediaObjectPath, SITE_MEDIA_BUCKET } from "./media"
 import type { MembershipInput } from "./membership"
 import type { PageRow, PageTree } from "./page-tree"
@@ -46,13 +47,21 @@ export const WRITE_MESSAGES = {
  */
 export const ADMIN_LIST_LIMIT = 1000
 
-export async function listArticles(supabase: SupabaseServerClient) {
-  return supabase
+export async function listArticles(
+  supabase: SupabaseServerClient,
+  { offset = 0, limit, waitingAt }: { offset?: number; limit: number; waitingAt?: Date }
+) {
+  let query = supabase
     .from("articles")
     .select("id, slug, title, status, published_at, updated_at, categories(name)")
     .order("published_at", { ascending: false, nullsFirst: true })
     .order("id", { ascending: false })
-    .limit(ADMIN_LIST_LIMIT)
+  if (waitingAt) {
+    query = query.or(
+      `status.neq.published,published_at.is.null,published_at.gt."${waitingAt.toISOString()}"`
+    )
+  }
+  return query.range(offset, offset + limit - 1)
 }
 
 export async function loadArticle(supabase: SupabaseServerClient, id: number) {
@@ -92,12 +101,16 @@ export async function deleteArticle(
  * top and last season sinks to the bottom. Drafts included, as everywhere in
  * the admin: RLS decides, not the query.
  */
-export async function listEvents(supabase: SupabaseServerClient) {
+export async function listEvents(
+  supabase: SupabaseServerClient,
+  { offset, limit }: { offset: number; limit: number }
+) {
   return supabase
     .from("events")
     .select("id, slug, title, kind, starts_at, all_day, place, status, published_at")
     .order("starts_at", { ascending: false })
-    .limit(ADMIN_LIST_LIMIT)
+    .order("id", { ascending: false })
+    .range(offset, offset + limit - 1)
 }
 
 export async function loadEvent(supabase: SupabaseServerClient, id: number) {
@@ -221,11 +234,15 @@ export type AdminPageRow = PageRow & { status: string; published_at: string | nu
 
 /** Every page and link, drafts included: the admin sees the whole tree. */
 export async function listPageRows(supabase: SupabaseServerClient) {
-  return supabase
-    .from("pages")
-    .select(PAGE_TREE_COLUMNS)
-    .order("sort_order")
-    .overrideTypes<AdminPageRow[], { merge: false }>()
+  return readIdentityRows((after, limit) =>
+    supabase
+      .from("pages")
+      .select(PAGE_TREE_COLUMNS)
+      .gt("id", after)
+      .order("id")
+      .limit(limit)
+      .overrideTypes<AdminPageRow[], { merge: false }>()
+  )
 }
 
 export async function loadPage(supabase: SupabaseServerClient, id: number) {
@@ -288,14 +305,6 @@ export async function movePage(
 
 // Media
 
-export async function listMedia(supabase: SupabaseServerClient) {
-  return supabase
-    .from("media")
-    .select("id, storage_prefix, format, widths, width, height, alt, bytes, created_at")
-    .order("created_at", { ascending: false })
-    .limit(ADMIN_LIST_LIMIT)
-}
-
 /**
  * Remove an image's files, then its row. Files first: a row without files is
  * a broken image, but files without a row would be invisible and never cleaned.
@@ -312,8 +321,13 @@ export async function deleteMedia(
     console.error(`mafk-web: delete media files failed — ${storageError.message}`)
     return { ok: false, reason: "failed" }
   }
-  const { error } = await supabase.from("media").delete().eq("id", media.id)
-  return error ? failure("delete media", error) : { ok: true, value: null }
+  const { data, error } = await supabase.from("media").delete().eq("id", media.id).select("id")
+  if (error) return failure("delete media", error)
+  if (data.length === 0) {
+    console.error("mafk-web: delete media matched no row")
+    return { ok: false, reason: "failed" }
+  }
+  return { ok: true, value: null }
 }
 
 // Membership

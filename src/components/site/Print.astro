@@ -15,10 +15,21 @@ interface Props {
   width?: number | string | null
   height?: number | string | null
   transition?: string
+  priority?: boolean
   class?: string
 }
 
-const { href, src, srcset, sizes, width, height, transition, class: className } = Astro.props
+const {
+  href,
+  src,
+  srcset,
+  sizes,
+  width,
+  height,
+  transition,
+  priority = false,
+  class: className,
+} = Astro.props
 ---
 
 <a href={href} tabindex="-1" aria-hidden="true" class:list={["block", className]}>
@@ -29,7 +40,8 @@ const { href, src, srcset, sizes, width, height, transition, class: className } 
     width={width || undefined}
     height={height || undefined}
     alt=""
-    loading="lazy"
+    loading={priority ? "eager" : "lazy"}
+    fetchpriority={priority ? "high" : undefined}
     decoding="async"
     class="bg-muted aspect-3/2 w-full rounded-[4px] object-cover"
     style={transition}

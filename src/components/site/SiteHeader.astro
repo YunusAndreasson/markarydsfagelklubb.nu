@@ -1,6 +1,8 @@
 ---
 import { ArrowUpRight, ChevronDown, Search } from "lucide-react"
 import logo from "@/assets/logo.webp"
+import logo48 from "@/assets/logo-48.webp"
+import logo96 from "@/assets/logo-96.webp"
 import LanguageLinks from "@/components/site/LanguageLinks.astro"
 import SearchForm from "@/components/site/SearchForm.astro"
 import SectionPanel from "@/components/site/SectionPanel.astro"
@@ -66,7 +68,15 @@ const chevron =
   <div class="mx-auto flex w-full max-w-page items-center justify-between gap-6 px-4 py-3 sm:px-6">
     <div class="flex items-center gap-3">
       <a href="/" tabindex="-1" aria-hidden="true" class="shrink-0">
-        <img src={logo.src} width={logo.width} height={logo.height} alt="" class="size-11 md:size-12" />
+        <img
+          src={logo48.src}
+          srcset={`${logo48.src} 48w, ${logo96.src} 96w, ${logo.src} 144w`}
+          sizes="(min-width: 48rem) 3rem, 2.75rem"
+          width="48"
+          height="48"
+          alt=""
+          class="size-11 md:size-12"
+        />
       </a>
       <a href="/" class="font-display text-xl leading-tight font-bold md:text-[1.375rem] lg:whitespace-nowrap">{siteName}</a>
     </div>
@@ -223,6 +233,7 @@ const chevron =
   const header = document.querySelector<HTMLElement>("[data-site-header]")
   if (header) {
     const toggles = [...header.querySelectorAll<HTMLButtonElement>("[data-panel-toggle]")]
+    const search = toggles.find((toggle) => toggle.hasAttribute("data-search-toggle"))
     const panelOf = (toggle: HTMLButtonElement) =>
       document.getElementById(toggle.getAttribute("aria-controls") ?? "")
     const isOpen = (toggle: HTMLButtonElement) => toggle.getAttribute("aria-expanded") === "true"
@@ -236,8 +247,10 @@ const chevron =
       if (panel) panel.hidden = !open
     }
     const closeAll = () => {
-      for (const toggle of toggles) setOpen(toggle, false)
-      if (menu) menu.open = false
+      for (const toggle of toggles) {
+        if (isOpen(toggle)) setOpen(toggle, false)
+      }
+      if (menu?.open) menu.open = false
     }
     const open = (toggle: HTMLButtonElement) => {
       closeAll()
@@ -253,6 +266,7 @@ const chevron =
     }
 
     document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.isComposing) return
       if (event.key === "Escape") {
         const opened = toggles.find(isOpen)
         if (opened) {
@@ -268,13 +282,14 @@ const chevron =
       const target = event.target
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select"))) return
       // /sok has its own field; a second one in the header would be in the way.
-      const pageSearch = document.querySelector<HTMLInputElement>("main input[type=search]")
-      if (pageSearch && location.pathname === "/sok") {
-        event.preventDefault()
-        pageSearch.focus()
-        return
+      if (location.pathname === "/sok") {
+        const pageSearch = document.querySelector<HTMLInputElement>("main input[type=search]")
+        if (pageSearch) {
+          event.preventDefault()
+          pageSearch.focus()
+          return
+        }
       }
-      const search = toggles.find((toggle) => toggle.hasAttribute("data-search-toggle"))
       // Only where the bar shows it (lg up); a phone has no "/" to press.
       if (!search || search.offsetParent === null) return
       event.preventDefault()

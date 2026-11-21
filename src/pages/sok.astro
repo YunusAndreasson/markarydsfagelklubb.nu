@@ -10,7 +10,7 @@ import Section from "@/components/site/Section.astro"
 import SubpageList from "@/components/site/SubpageList.astro"
 import SiteLayout from "@/layouts/site.astro"
 import { decodeCursor, encodeCursor } from "@/lib/keyset"
-import { listPublicLokaler } from "@/lib/public-alerts"
+import { listPublicLokalDirectory } from "@/lib/public-alerts"
 import { listPublishedArticles, loadNavigation, searchPages } from "@/lib/public-content"
 import { matchesName, normaliseSearchQuery } from "@/lib/search"
 import { SEARCH_SHORTCUTS } from "@/lib/site-menu"
@@ -36,23 +36,26 @@ const after = decodeCursor(params.get("efter"))
 // Later pages of articles don't repeat the short lists above them.
 const firstPage = !before && !after
 
-const [navigation, articles, pageRows, lokaler] = await Promise.all([
+const [navigation, articles, pageMatches, lokaler] = await Promise.all([
   loadNavigation(db),
   query ? listPublishedArticles(db, { limit: ARTICLE_PAGE, search: query, before, after }) : null,
-  query && firstPage ? searchPages(db, query, OTHER_LIMIT) : [],
-  query && firstPage ? listPublicLokaler() : ({ ok: true, value: [] } as const),
+  query && firstPage ? searchPages(db, query, OTHER_LIMIT) : { rows: [], hasMore: false },
+  query && firstPage ? listPublicLokalDirectory() : ({ ok: true, value: [] } as const),
 ])
 // A firewall in front of the database refuses text that looks like an attack, and
 // a visitor's odd query shouldn't cost them the page. The read has logged it.
-const failed = Boolean(query) && (!articles || !pageRows || !lokaler.ok)
+const failed =
+  Boolean(query) &&
+  (!articles || !pageMatches || !lokaler.ok || (firstPage && !navigation.available))
 
-const pages = (pageRows ?? []).flatMap((row) => {
+const pages = (pageMatches?.rows ?? []).flatMap((row) => {
   const node = navigation.tree.byId.get(row.id)
   return node ? [{ ...row, path: node.path }] : []
 })
-const foundLokaler = lokaler.ok
-  ? lokaler.value.filter((lokal) => matchesName(lokal.name, query)).slice(0, OTHER_LIMIT)
+const matchingLokaler = lokaler.ok
+  ? lokaler.value.filter((lokal) => matchesName(lokal.name, query))
   : []
+const foundLokaler = matchingLokaler.slice(0, OTHER_LIMIT)
 const found = articles?.articles ?? []
 const nothing =
   !failed &&
@@ -62,10 +65,11 @@ const nothing =
   foundLokaler.length === 0 &&
   firstPage
 
-/** "En träff", "12 träffar", or "Fler än 28 träffar" when the articles go on past this page. */
+/** Count only displayed results whenever a section is capped. */
 const total = found.length + pages.length + foundLokaler.length
-const hits = articles?.older
-  ? `Fler än ${total} träffar`
+const limited = articles?.older || pageMatches?.hasMore || matchingLokaler.length > OTHER_LIMIT
+const hits = limited
+  ? `Visar ${total} ${total === 1 ? "träff" : "träffar"}`
   : total === 1
     ? "En träff"
     : `${total} träffar`
@@ -111,6 +115,15 @@ const link = (param: "fore" | "efter", cursor: Parameters<typeof encodeCursor>[0
         <EmptyNote>
           Ingen träff på ”{query}”. Prova ett annat ord eller färre ord. Fynd finns under{" "}
           <a href="/larm" class="link">Larm</a> och i <a href="/artiklar" class="link">artikelarkivet</a>.
+        </EmptyNote>
+      )
+    }
+
+    {
+      query && !firstPage && !failed && found.length === 0 && (
+        <EmptyNote>
+          Det finns inga fler träffar åt det hållet.{" "}
+          <a href={`/sok?${new URLSearchParams({ q: query })}`} class="link">Till de första träffarna</a>.
         </EmptyNote>
       )
     }

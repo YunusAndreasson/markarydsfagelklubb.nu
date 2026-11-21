@@ -18,9 +18,8 @@ import {
   swishMessage,
   telHref,
 } from "@/lib/membership"
-import { resolvePath } from "@/lib/page-tree"
 import { formatPhone } from "@/lib/phone"
-import { loadNavigation, loadPageBody } from "@/lib/public-content"
+import { loadPublicPageAtPath } from "@/lib/public-content"
 
 // How to join (docs/design.md, "Klubben"), the target of the header's "Bli
 // medlem". Everything a newcomer needs is on this one page, in the order they
@@ -31,13 +30,14 @@ import { loadNavigation, loadPageBody } from "@/lib/public-content"
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 
-const [navigation, membership] = await Promise.all([loadNavigation(db), loadMembership(db)])
-const node = resolvePath(navigation.tree, ["om-foreningen", "medlemskap"])
-if (!node) return new Response(null, { status: 404 })
-
-const page = await loadPageBody(db, node.id)
-if (page === "error") return new Response(null, { status: 500 })
-if (!page) return new Response(null, { status: 404 })
+const [content, membership] = await Promise.all([
+  loadPublicPageAtPath(db, ["om-foreningen", "medlemskap"]),
+  loadMembership(db),
+])
+if (content === "unavailable") return new Response(null, { status: 503 })
+if (content === "error") return new Response(null, { status: 500 })
+if (!content) return new Response(null, { status: 404 })
+const { navigation, page } = content
 
 const m = membership
 const fees = m

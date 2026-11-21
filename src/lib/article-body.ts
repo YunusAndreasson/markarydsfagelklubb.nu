@@ -1,7 +1,7 @@
 import { hideEmails } from "./email-hiding"
-import { isSiteMediaUrl } from "./media"
+import { isSiteMediaUrl, widestMediaCandidate } from "./media"
 import { formatPhone } from "./phone"
-import { attributesOf, widestCandidate } from "./teaser"
+import { attributesOf } from "./teaser"
 
 /**
  * Two or more photos in a row, wrapped as a contact sheet (`.content-gallery`).
@@ -83,17 +83,6 @@ export function linkPhones(html: string): string {
 
 const escapeAttribute = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
 
-/** The srcset candidate with the widest `w` descriptor, or null. */
-function widestUrl(srcset: string): string | null {
-  let best: { url: string; width: number } | null = null
-  for (const candidate of srcset.split(",")) {
-    const [url, descriptor] = candidate.trim().split(/\s+/)
-    const width = Number(descriptor?.match(/^(\d+)w$/)?.[1] ?? 0)
-    if (url && width > (best?.width ?? 0)) best = { url, width }
-  }
-  return best?.url ?? null
-}
-
 /** Where a photo opens, and at what size, when it is one of the site's own. */
 export type PhotoLink = { href: string; width?: number; height?: number }
 
@@ -109,9 +98,10 @@ export function photoLink(
   height: number
 ): PhotoLink | null {
   if (!isSiteMediaUrl(src)) return null
-  const href = widestUrl(srcset) ?? src
+  const largest = widestMediaCandidate(srcset)
+  const href = largest?.url ?? src
   if (!isSiteMediaUrl(href)) return null
-  const fullWidth = widestCandidate(srcset) || width
+  const fullWidth = largest?.width ?? width
   if (width > 0 && height > 0 && fullWidth > 0) {
     return { href, width: fullWidth, height: Math.round((height * fullWidth) / width) }
   }

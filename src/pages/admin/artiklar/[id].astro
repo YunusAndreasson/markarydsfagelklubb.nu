@@ -101,7 +101,13 @@ if (Astro.request.method === "POST") {
       errors = parsed.errors
     } else {
       const input = parsed.value
-      const publication = resolvePublication(publishIntent, article, input.publish_at, now)
+      const publication = resolvePublication(
+        publishIntent,
+        article,
+        input.publish_at,
+        now,
+        values.publish_at
+      )
       const result = await saveArticle(supabase, id, {
         title: input.title,
         slug: input.slug,

@@ -49,22 +49,12 @@ async function supportedFormat(): Promise<MediaFormat> {
   return blob.type === "image/webp" ? "webp" : "jpeg"
 }
 
-/**
- * Draws `source` at `width` × `height`, halving in steps on the way down.
- * One big jump from 6000 px to 480 px shimmers; halving keeps edges clean.
- */
-function drawScaled(
-  source: CanvasImageSource & { width: number; height: number },
+function drawAtSize(
+  source: CanvasImageSource,
   width: number,
   height: number,
   opaque: boolean
 ): OffscreenCanvas {
-  let current: CanvasImageSource & { width: number; height: number } = source
-  while (current.width / 2 >= width) {
-    const half = new OffscreenCanvas(Math.round(current.width / 2), Math.round(current.height / 2))
-    context(half).drawImage(current, 0, 0, half.width, half.height)
-    current = half
-  }
   const canvas = new OffscreenCanvas(width, height)
   const ctx = context(canvas)
   if (opaque) {
@@ -72,7 +62,7 @@ function drawScaled(
     ctx.fillStyle = "#ffffff"
     ctx.fillRect(0, 0, width, height)
   }
-  ctx.drawImage(current, 0, 0, width, height)
+  ctx.drawImage(source, 0, 0, width, height)
   return canvas
 }
 
@@ -95,15 +85,27 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
     if (widths.length === 0) throw new ImagePrepareError("Bilden verkar vara tom.")
     const format = await supportedFormat()
     const variants: ImageVariant[] = []
-    for (const width of widths) {
+    let source: ImageBitmap | OffscreenCanvas = bitmap
+    // Process largest first so smaller variants reuse the same halving steps.
+    // Each final resize still uses the unflattened source at that step.
+    for (const width of widths.toReversed()) {
+      while (source.width / 2 >= width) {
+        source = drawAtSize(
+          source,
+          Math.round(source.width / 2),
+          Math.round(source.height / 2),
+          false
+        )
+      }
       const height = Math.max(1, Math.round((bitmap.height * width) / bitmap.width))
-      const canvas = drawScaled(bitmap, width, height, format === "jpeg")
+      const canvas = drawAtSize(source, width, height, format === "jpeg")
       const blob = await canvas.convertToBlob({
         type: format === "webp" ? "image/webp" : "image/jpeg",
         quality: 0.82,
       })
       variants.push({ width, height, blob })
     }
+    variants.reverse()
     const largest = variants.at(-1)
     return {
       format,

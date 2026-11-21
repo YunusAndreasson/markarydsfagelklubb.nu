@@ -8,7 +8,13 @@ const MAX_QUERY = 100
 
 /** Trimmed, one space between words, at most 100 characters; "" for nothing to search. */
 export function normaliseSearchQuery(raw: string | null | undefined): string {
-  return (raw ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_QUERY).trim()
+  return (raw ?? "")
+    .replaceAll("\0", " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_QUERY)
+    .replace(/[\uD800-\uDBFF]$/u, "")
+    .trim()
 }
 
 // Inside PostgREST's double quotes only `"` and `\` need escaping.

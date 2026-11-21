@@ -4,8 +4,6 @@ import type { LokalPin } from "@/lib/lokal"
 import { type MapPoint, pointsToFrame } from "@/lib/lokal-points"
 import { propsOf, whenVisible } from "@/lib/when-visible.client"
 
-import { createSiteMap, FIT_PADDING, loadLeaflet, tooltipText, untabLinks } from "./map-setup"
-
 /**
  * The club's lokaler on a map (docs/design.md, "Lokaler").
  *
@@ -47,13 +45,16 @@ const recentLine = (species: readonly string[]) =>
 
 export function mountLokalMaps(): void {
   for (const element of document.querySelectorAll<HTMLElement>("[data-lokal-map]")) {
-    const props = propsOf<LokalMapProps>(element)
-    if (props) whenVisible(element, () => void draw(element, props))
+    whenVisible(element, async () => {
+      const props = propsOf<LokalMapProps>(element)
+      if (props) await draw(element, props)
+    })
   }
 }
 
 async function draw(element: HTMLElement, { pins, still, points }: LokalMapProps): Promise<void> {
-  const L = await loadLeaflet()
+  const [{ default: L }, { createSiteMap, FIT_PADDING, tooltipText, untabLinks }] =
+    await Promise.all([import("leaflet"), import("./map-setup")])
 
   /**
    * A dot, not a teardrop. Leaflet's default pin is a recognisable piece of

@@ -20,9 +20,13 @@ const hook = { [`data-${kind}-map`]: "" }
 <div class:list={["bg-muted relative isolate overflow-hidden rounded-[4px]", className]}>
   <div {...hook} data-props={JSON.stringify(data)} class="size-full" aria-hidden="true"></div>
 
-  <noscript>
-    <p class="type-caption absolute inset-0 flex items-center justify-center p-6 text-center">
-      {fallback}
-    </p>
-  </noscript>
+  <p class="map-fallback type-caption bg-muted absolute inset-0 z-[1100] flex items-center justify-center p-6 text-center">
+    {fallback}
+  </p>
 </div>
+
+<style>
+  [data-map-ready] + .map-fallback {
+    display: none;
+  }
+</style>

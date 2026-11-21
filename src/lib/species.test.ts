@@ -75,6 +75,20 @@ describe("buildSpecies", () => {
     expect(one).toMatchObject({ appId: 3 })
   })
 
+  it("keeps both taxon pages when two records match the same app species", () => {
+    const list = buildSpecies(
+      [
+        { id: 5, name: "duvhök", sci: "Astur gentilis" },
+        { id: 9, name: "nordlig duvhök", sci: "Accipiter gentilis" },
+      ],
+      [app(8, "Duvhök", "Accipiter gentilis", 4, 2)]
+    )
+    expect(taxonSlugs(list).get(5)).toBe("duvhok")
+    expect(taxonSlugs(list).get(9)).toBe("nordlig-duvhok")
+    expect(findSpecies("duvhok", list)?.alertCount).toBe(2)
+    expect(findSpecies("nordlig-duvhok", list)?.alertCount).toBe(0)
+  })
+
   it("capitalises an Artportalen-only bird and gives it no prefix, since the club hasn't", () => {
     const [one] = buildSpecies([{ id: 5, name: "rördrom", sci: "Botaurus stellaris" }], [])
     expect(one).toMatchObject({ name: "Rördrom", slug: "rordrom", appId: null, rarity: null })
@@ -100,6 +114,19 @@ describe("buildSpecies", () => {
       []
     )
     expect(list.map((one) => one.slug).sort()).toEqual(["gok", "gok-9"])
+  })
+
+  it("keeps both pages reachable when an id suffix is already taken", () => {
+    const list = buildSpecies(
+      [
+        { id: 1, name: "gök", sci: "a" },
+        { id: 2, name: "gök 9", sci: "b" },
+        { id: 9, name: "gök", sci: "c" },
+      ],
+      []
+    )
+    expect(findSpecies("gok-9", list)?.taxonId).toBe(2)
+    expect(findSpecies("gok-9-2", list)?.taxonId).toBe(9)
   })
 
   it("sorts in Swedish order, with Å, Ä and Ö last", () => {

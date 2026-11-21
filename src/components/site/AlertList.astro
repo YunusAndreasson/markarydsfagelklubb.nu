@@ -5,7 +5,7 @@ import Print from "@/components/site/Print.astro"
 import type { PublicAlert } from "@/lib/alert-dto"
 import { ANONYMOUS_OBSERVER } from "@/lib/alert-observer"
 import { alertPhotoSrc, alertPhotoSrcset } from "@/lib/alert-photo"
-import { dateParts, formatDate, isoDateTime, listYear } from "@/lib/stockholm-time"
+import { dateParts, formatDate, isoDateTime, listYears } from "@/lib/stockholm-time"
 import { takenTransitionNames, transitionName } from "@/lib/view-transition"
 
 /**
@@ -47,6 +47,7 @@ interface Props {
   compact?: boolean
   /** The margin holds only the clock, under a heading that has named the day (/larm). */
   clockOnly?: boolean
+  prioritizeFirstPhoto?: boolean
 }
 
 const {
@@ -57,12 +58,13 @@ const {
   place = true,
   compact = false,
   clockOnly = false,
+  prioritizeFirstPhoto = false,
 } = Astro.props
 
-const yearLabel = (index: number) => listYear(alerts, index, (one) => one.observedAt, years)
-
-// One set per page, shared by every list on it (lib/view-transition.ts).
-const taken = takenTransitionNames(Astro.locals)
+const now = new Date()
+const yearLabels = clockOnly ? [] : listYears(alerts, (one) => one.observedAt, years, now)
+const priorityIndex =
+  photos && prioritizeFirstPhoto ? alerts.findIndex((alert) => alert.photoUrl) : -1
 ---
 
 {/* gap-9 leaves room between rows that carry a print; without prints the rows
@@ -70,7 +72,6 @@ const taken = takenTransitionNames(Astro.locals)
 <ol class:list={["flex flex-col", compact ? "gap-4" : photos ? "gap-9" : "gap-6"]}>
   {
     alerts.map((alert, index) => {
-      const year = yearLabel(index)
       const print = photos && alert.photoUrl ? alert.photoUrl : null
       return (
         <li class="margined gap-y-1">
@@ -79,7 +80,7 @@ const taken = takenTransitionNames(Astro.locals)
             parts={
               clockOnly
                 ? [formatDate(alert.observedAt, "clock")]
-                : dateParts(alert.observedAt, "row", { year, time: formatDate(alert.observedAt, "clock") })
+                : dateParts(alert.observedAt, "row", { year: yearLabels[index], time: formatDate(alert.observedAt, "clock") })
             }
             inline={compact}
             class="md:in-margin"
@@ -106,11 +107,12 @@ const taken = takenTransitionNames(Astro.locals)
               <Print
                 href={`/larm/${alert.id}`}
                 src={alertPhotoSrc(print, "480")}
-                srcset={alertPhotoSrcset(print, "feed")}
+                srcset={alertPhotoSrcset(print, "print")}
                 sizes="(min-width: 48rem) 15rem, 100vw"
                 width={480}
                 height={320}
-                transition={transitionName(taken, "larm", alert.id)}
+                priority={index === priorityIndex}
+                transition={transitionName(takenTransitionNames(Astro.locals), "larm", alert.id)}
                 class="self-start"
               />
             )}

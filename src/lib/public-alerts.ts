@@ -17,7 +17,7 @@ import {
   type LokalRow,
   type LokalSummary,
 } from "./lokal"
-import { classifyForLokal, type LarmPoint, lokalActivity, nearBox } from "./lokal-alerts"
+import { classifyForLokal, type LarmPoint, nearBox, withLokalActivity } from "./lokal-alerts"
 import type { AppSpecies } from "./species"
 import { type AlertsBackend, openAlertsBackend } from "./supabase-secret"
 
@@ -160,6 +160,8 @@ function publish(row: AlertRow, context: Context): PublicAlert {
 const notIn = (ids: readonly string[]) => `(${ids.join(",")})`
 
 export type AlertPage = {
+  /** First omitted row in the direction of the read. */
+  nextObservedAt: string | null
   alerts: PublicAlert[]
   /** Cursor for the next, older page, if there is one. */
   older: AlertCursor | null
@@ -176,21 +178,29 @@ const cursorOf = (alert: PublicAlert): AlertCursor => ({
  * A page of larm, newest first. `before` pages towards older larm, `after`
  * back towards newer ones — the same shape as `listPublishedArticles`.
  */
-export async function listPublicAlerts(options: {
+type AlertPageOptions = {
   limit: number
   before?: AlertCursor | null
   after?: AlertCursor | null
-}): Promise<LarmResult<AlertPage>> {
-  const { limit, before, after } = options
+}
+
+export async function listPublicAlerts(options: AlertPageOptions): Promise<LarmResult<AlertPage>> {
   const backend = open()
   if (!backend.ok) return failed
   const context = await loadContext(backend.value)
   if (!context.ok) return failed
+  return readAlertPage(backend.value, context.value, options)
+}
 
+async function readAlertPage(
+  backend: AlertsBackend,
+  context: Context,
+  { limit, before, after }: AlertPageOptions
+): Promise<LarmResult<AlertPage>> {
   // Paging back towards newer larm reads ascending, then flips.
   const ascending = Boolean(after && !before)
-  let query = backend.value.db.from("alerts").select(ALERT_SELECT)
-  if (context.value.hidden.length > 0) query = query.not("id", "in", notIn(context.value.hidden))
+  let query = backend.db.from("alerts").select(ALERT_SELECT)
+  if (context.hidden.length > 0) query = query.not("id", "in", notIn(context.hidden))
   if (before) query = query.or(olderThan(before))
   else if (after) query = query.or(newerThan(after))
 
@@ -204,8 +214,9 @@ export async function listPublicAlerts(options: {
     return failed
   }
 
-  const hasMore = data.length > limit
-  const rows = data.slice(0, limit).map((row) => publish(row, context.value))
+  const next = data[limit]
+  const hasMore = next !== undefined
+  const rows = data.slice(0, limit).map((row) => publish(row, context))
   const alerts = ascending ? rows.reverse() : rows
   const first = alerts[0]
   const last = alerts.at(-1)
@@ -213,14 +224,18 @@ export async function listPublicAlerts(options: {
     ok: true,
     value: {
       alerts,
+      nextObservedAt: next?.observed_at ?? next?.sent_at ?? null,
       older: (ascending ? Boolean(after) : hasMore) && last ? cursorOf(last) : null,
       newer: (ascending ? hasMore : Boolean(before)) && first ? cursorOf(first) : null,
     },
   }
 }
 
-/** One larm, or null when it doesn't exist or has been hidden. */
-export async function loadPublicAlert(id: string): Promise<LarmResult<PublicAlert | null>> {
+/** One visible larm and the recent alerts shown alongside it, using one visibility snapshot. */
+export async function loadPublicAlertDetail(
+  id: string,
+  recentLimit: number
+): Promise<LarmResult<{ alert: PublicAlert; recent: PublicAlert[] } | null>> {
   const backend = open()
   if (!backend.ok) return failed
   const context = await loadContext(backend.value)
@@ -228,7 +243,21 @@ export async function loadPublicAlert(id: string): Promise<LarmResult<PublicAler
   // A hidden larm is indistinguishable from one that never existed.
   if (context.value.hidden.includes(id)) return { ok: true, value: null }
 
-  const { data, error } = await backend.value.db
+  const [alert, recent] = await Promise.all([
+    readAlert(backend.value, context.value, id),
+    readAlertPage(backend.value, context.value, { limit: recentLimit }),
+  ])
+  if (!alert.ok) return failed
+  if (!alert.value) return { ok: true, value: null }
+  return { ok: true, value: { alert: alert.value, recent: recent.ok ? recent.value.alerts : [] } }
+}
+
+async function readAlert(
+  backend: AlertsBackend,
+  context: Context,
+  id: string
+): Promise<LarmResult<PublicAlert | null>> {
+  const { data, error } = await backend.db
     .from("alerts")
     .select(ALERT_SELECT)
     .eq("id", id)
@@ -238,7 +267,7 @@ export async function loadPublicAlert(id: string): Promise<LarmResult<PublicAler
     console.error(`mafk-web: load larm failed — ${error.message}`)
     return failed
   }
-  return { ok: true, value: data ? publish(data, context.value) : null }
+  return { ok: true, value: data ? publish(data, context) : null }
 }
 
 /**
@@ -451,21 +480,27 @@ export async function listPublicLokaler(
   const backend = open()
   if (!backend.ok) return failed
 
-  const hidden = await loadHiddenIds(backend.value)
-  if (!hidden.ok) return failed
   const [locations, points] = await Promise.all([
     loadLocations(backend.value),
-    sweepAlerts<SweptPoint>(backend.value, LARM_POINT_SELECT, hidden.value),
+    loadHiddenIds(backend.value).then((hidden) =>
+      hidden.ok ? sweepAlerts<SweptPoint>(backend.value, LARM_POINT_SELECT, hidden.value) : failed
+    ),
   ])
   if (!locations.ok || !points.ok) return failed
 
   // Every larm is assigned to one lokal at most, so the tallies partition the
   // log instead of counting the same evening at three neighbouring lokaler.
   const all = buildLokaler(locations.value)
-  const lokaler = all
-    .map((lokal) => ({ ...lokal, ...lokalActivity(lokal, points.value, all, now) }))
-    .sort(byName)
+  const lokaler = withLokalActivity(all, points.value, now).sort(byName)
   return { ok: true, value: lokaler }
+}
+
+/** The directory alone, for pages that only need names and links. */
+export async function listPublicLokalDirectory(): Promise<LarmResult<Lokal[]>> {
+  const backend = open()
+  if (!backend.ok) return failed
+  const locations = await loadLocations(backend.value)
+  return locations.ok ? { ok: true, value: buildLokaler(locations.value).sort(byName) } : failed
 }
 
 export type PublicLokal = {
@@ -552,15 +587,17 @@ type SpeciesTallyRow = {
 export async function listPublicSpecies(): Promise<LarmResult<AppSpecies[]>> {
   const backend = open()
   if (!backend.ok) return failed
-  const hidden = await loadHiddenIds(backend.value)
-  if (!hidden.ok) return failed
 
   const [species, tally] = await Promise.all([
     backend.value.db
       .from("species")
       .select("id, swedish_name, scientific_name, rarity")
       .limit(REFERENCE_LIMIT),
-    sweepAlerts<SpeciesTallyRow>(backend.value, SPECIES_TALLY_SELECT, hidden.value),
+    loadHiddenIds(backend.value).then((hidden) =>
+      hidden.ok
+        ? sweepAlerts<SpeciesTallyRow>(backend.value, SPECIES_TALLY_SELECT, hidden.value)
+        : failed
+    ),
   ])
   if (species.error) {
     console.error(`mafk-web: load species failed — ${species.error.message}`)

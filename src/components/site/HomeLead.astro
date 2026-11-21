@@ -5,7 +5,7 @@ import { linkPhones } from "@/lib/article-body"
 import { hideEmails } from "@/lib/email-hiding"
 import type { ArticleTeaser } from "@/lib/public-content"
 import { dateParts, isoDateTime, yearUnlessThis } from "@/lib/stockholm-time"
-import type { TeaserImage } from "@/lib/teaser"
+import type { LeadOpening, TeaserImage } from "@/lib/teaser"
 
 /**
  * The newest article, leading the home page (docs/design.md, "Uppslaget",
@@ -23,6 +23,7 @@ import type { TeaserImage } from "@/lib/teaser"
  */
 interface Props {
   lead: ArticleTeaser
+  opening: LeadOpening | null
   /** The lead's own photo, when it is wide enough for the spread (`isHeroWorthy`). */
   image: TeaserImage | null
   /** A photo of the lead's that isn't (a poster): whole, in the aside. */
@@ -33,7 +34,7 @@ interface Props {
   nextTransition?: string
 }
 
-const { lead, image, poster, nextStory, transition, nextTransition } = Astro.props
+const { lead, opening, image, poster, nextStory, transition, nextTransition } = Astro.props
 const when = dateParts(lead.published_at, "page", {
   weekday: true,
   year: yearUnlessThis(lead.published_at),
@@ -102,15 +103,15 @@ const when = dateParts(lead.published_at, "page", {
       </h2>
       {lead.excerpt && <p class="type-ingress text-muted-foreground measure">{lead.excerpt}</p>}
       {
-        lead.opening.paragraphs.length > 0 && (
+        opening && opening.paragraphs.length > 0 && (
           <div
             class="content"
-            set:html={hideEmails(linkPhones(lead.opening.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")))}
+            set:html={hideEmails(linkPhones(opening.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")))}
           />
         )
       }
       {
-        lead.opening.more && (
+        opening?.more && (
           <a href={`/artiklar/${lead.slug}`} class="action-link">
             Läs hela artikeln
           </a>

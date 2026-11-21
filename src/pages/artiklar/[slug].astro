@@ -11,15 +11,23 @@ import { withoutPhoto } from "@/lib/front-page"
 import { listPublishedArticles, loadNavigation, loadPublishedArticle } from "@/lib/public-content"
 import { isValidSlug } from "@/lib/slug"
 import { articleNode } from "@/lib/structured-data"
-import { pickTeaserImage, teaserText } from "@/lib/teaser"
+import { liftHero, teaserText } from "@/lib/teaser"
 
 const { db } = Astro.locals
 const slug = Astro.params.slug ?? ""
 if (!db || !isValidSlug(slug)) return new Response(null, { status: 404 })
 
-const [navigation, article] = await Promise.all([
+// Related articles need the article's category, while the menu is independent.
+const articleRequest = loadPublishedArticle(db, slug)
+const relatedRequest = articleRequest.then((article) =>
+  article && article !== "error" && article.category_id !== null
+    ? listPublishedArticles(db, { limit: 4, categoryId: article.category_id })
+    : null
+)
+const [navigation, article, related] = await Promise.all([
   loadNavigation(db),
-  loadPublishedArticle(db, slug),
+  articleRequest,
+  relatedRequest,
 ])
 if (article === "error") return new Response(null, { status: 500 })
 if (!article) return new Response(null, { status: 404 })
@@ -27,11 +35,8 @@ if (!article) return new Response(null, { status: 404 })
 // "Mer i <kategori>" in the outer margin (docs/design.md, "Uppslaget"): the newest
 // three others in the same category, a print and a title each, beside the text on a
 // wide screen and after it on a phone.
-const related =
-  article.category_id === null
-    ? null
-    : await listPublishedArticles(db, { limit: 4, categoryId: article.category_id })
-const ownPhoto = pickTeaserImage(article.cover, article.body_html)?.src
+const content = liftHero(article.cover, article.body_html)
+const ownPhoto = content.hero?.src
 const more = withoutPhoto(
   (related?.articles ?? []).filter((other) => other.id !== article.id),
   ownPhoto
@@ -47,7 +52,7 @@ const jsonLd = [articleNode(article, canonicalUrl(Astro.url.pathname), ownPhoto 
   menu={navigation.menu}
   jsonLd={jsonLd}
 >
-  <ArticleView article={article}>
+  <ArticleView article={article} content={content}>
     {
       article.category && more.length > 0 && (
         <Aside slot="aside" label={`Mer i ${article.category.name}`} first={false}>

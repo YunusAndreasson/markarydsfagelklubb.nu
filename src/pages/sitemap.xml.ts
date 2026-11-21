@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro"
 import { SITE_ORIGIN } from "@/lib/canonical-host"
 import { obsarStore, store } from "@/lib/obsar-data"
-import { listPublicLokaler, listPublicSpecies } from "@/lib/public-alerts"
+import { listPublicLokalDirectory, listPublicSpecies } from "@/lib/public-alerts"
 import { listSitemapContent } from "@/lib/public-content"
 import { renderSitemap, sitemapEntries } from "@/lib/sitemap"
 import { buildSpecies } from "@/lib/species"
@@ -39,7 +39,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
   const [content, lokaler, app, names, history] = await Promise.all([
     listSitemapContent(db),
-    listPublicLokaler(),
+    listPublicLokalDirectory(),
     listPublicSpecies(),
     store.readNames(kv).catch(() => undefined),
     store.readHistory(kv).catch(() => undefined),

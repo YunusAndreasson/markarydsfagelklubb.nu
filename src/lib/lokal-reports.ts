@@ -45,20 +45,23 @@ export function reportLokalId(report: Sighting, lokaler: readonly ReportLokal[])
   return best?.id ?? null
 }
 
-/** Each lokal's reports, in the order given (Recent is newest first). */
-export function reportsByLokal(
+/** A single lokal's reports, preserving the directory's nearest-place rule. */
+export function reportsAtLokal(
   reports: readonly Sighting[],
-  lokaler: readonly ReportLokal[]
-): Map<number, Sighting[]> {
-  const out = new Map<number, Sighting[]>()
-  for (const report of reports) {
-    const id = reportLokalId(report, lokaler)
-    if (id === null) continue
-    const list = out.get(id)
-    if (list) list.push(report)
-    else out.set(id, [report])
-  }
-  return out
+  lokal: ReportLokal,
+  directory: readonly ReportLokal[]
+): Sighting[] {
+  const { latitude, longitude } = lokal
+  if (latitude === null || longitude === null) return []
+
+  return reports.filter((report) => {
+    const at = report.position
+    return (
+      at &&
+      distanceKm(latitude, longitude, at.latitude, at.longitude) <= REPORT_KM &&
+      reportLokalId(report, directory) === lokal.id
+    )
+  })
 }
 
 export type LokalReports = {
@@ -69,10 +72,24 @@ export type LokalReports = {
   species: string[]
 }
 
-/** What the register prints for a lokal's reports; null when there are none. */
-export function summarizeReports(reports: readonly Sighting[] | undefined): LokalReports | null {
-  const first = reports?.[0]
-  if (!reports || !first) return null
-  const species = [...new Set(reports.map((one) => one.name))].slice(0, REPORT_SPECIES)
-  return { count: reports.length, last: first.start, species }
+/** Summarizes each lokal in one pass over the newest-first reports. */
+export function summarizeReportsByLokal(
+  reports: readonly Sighting[],
+  lokaler: readonly ReportLokal[]
+): Map<number, LokalReports> {
+  const summaries = new Map<number, LokalReports>()
+  for (const report of reports) {
+    const id = reportLokalId(report, lokaler)
+    if (id === null) continue
+    const summary = summaries.get(id)
+    if (!summary) {
+      summaries.set(id, { count: 1, last: report.start, species: [report.name] })
+      continue
+    }
+    summary.count++
+    if (summary.species.length < REPORT_SPECIES && !summary.species.includes(report.name)) {
+      summary.species.push(report.name)
+    }
+  }
+  return summaries
 }

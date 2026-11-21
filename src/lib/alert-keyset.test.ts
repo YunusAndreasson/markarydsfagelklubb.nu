@@ -30,6 +30,7 @@ describe("cursors", () => {
       "2026-09-19T05:14:11Z",
       "2026-09-19T05:14:11.4+02:00",
       "2026-09-19T05:14:11.401337+00:00",
+      "2028-02-29T05:14:11.401337+00:00",
     ]) {
       expect(decodeAlertCursor(`${observedAt}~${cursor.id}`), observedAt).toEqual({
         observedAt,
@@ -47,6 +48,7 @@ describe("cursors", () => {
       `${cursor.observedAt}`,
       `~${cursor.id}`,
       `2026-09-19~${cursor.id}`,
+      `2026-02-30T05:14:11Z~${cursor.id}`,
       `${cursor.observedAt}~not-a-uuid`,
       `${cursor.observedAt}~1f1c0f3a9d1e4a6b9a8e0c2c5b1a7f42`,
       `${cursor.observedAt}~${cursor.id},or(id.gt.0)`,

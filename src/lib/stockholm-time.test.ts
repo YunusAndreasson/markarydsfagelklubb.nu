@@ -6,7 +6,7 @@ import {
   dayLabel,
   formatDate,
   groupByDay,
-  listYear,
+  listYears,
   parseStockholmInputValue,
   startOfStockholmDay,
   stockholmIsoDate,
@@ -182,7 +182,7 @@ describe("yearUnlessThis", () => {
   })
 })
 
-describe("listYear", () => {
+describe("listYears", () => {
   const now = new Date("2026-11-17T10:00:00Z")
   const dates = [
     "2026-11-01T10:00:00Z",
@@ -192,20 +192,10 @@ describe("listYear", () => {
   ]
   const at = (d: string) => d
   it("prints the year where it changes", () => {
-    expect(dates.map((_, i) => listYear(dates, i, at, "changes", now))).toEqual([
-      2026,
-      null,
-      2025,
-      null,
-    ])
+    expect(listYears(dates, at, "changes", now)).toEqual([2026, null, 2025, null])
   })
   it("prints only other years", () => {
-    expect(dates.map((_, i) => listYear(dates, i, at, "other-years", now))).toEqual([
-      null,
-      null,
-      2025,
-      2025,
-    ])
+    expect(listYears(dates, at, "other-years", now)).toEqual([null, null, 2025, 2025])
   })
 })
 

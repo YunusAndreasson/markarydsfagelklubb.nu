@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  continuingMonths,
   groupByMonth,
   monthKey,
   monthOf,
@@ -10,6 +11,16 @@ import {
   parseMonthKey,
   shiftMonth,
 } from "./event-month"
+
+it("includes adjacent months touched by an event already on the page", () => {
+  const range = monthRange({ year: 2026, month: 11 })
+  const event = { starts_at: "2026-10-31T16:00:00Z", ends_at: "2026-11-30T23:00:00Z" }
+  expect(continuingMonths([event], range)).toEqual({ previous: "2026-10", next: "2026-12" })
+  expect(continuingMonths([{ ...event, ends_at: "2026-11-30T22:59:59Z" }], range)).toEqual({
+    previous: "2026-10",
+    next: null,
+  })
+})
 
 describe("parseMonthKey", () => {
   it("reads a month page's path segment", () => {

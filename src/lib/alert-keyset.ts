@@ -1,3 +1,5 @@
+import { isCursorTimestamp } from "./cursor-timestamp"
+
 /**
  * Keyset paging for the larm feed, on `(observed_at, id)`, newest first.
  *
@@ -23,7 +25,6 @@
 
 export type AlertCursor = { observedAt: string; id: string }
 
-const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SEPARATOR = "~"
 
@@ -38,7 +39,7 @@ export function decodeAlertCursor(value: string | null | undefined): AlertCursor
   if (at === -1) return null
   const observedAt = value.slice(0, at)
   const id = value.slice(at + 1)
-  if (!TIMESTAMP.test(observedAt) || !UUID.test(id)) return null
+  if (!UUID.test(id) || !isCursorTimestamp(observedAt)) return null
   return { observedAt, id }
 }
 

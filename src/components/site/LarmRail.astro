@@ -33,11 +33,20 @@ interface Props {
   layout: "five" | "three" | "few"
   /** Species and when only, for the home page's band; the place is one tap away. */
   brief?: boolean
+  prioritizeFirstPhoto?: boolean
   /** h3 under a section heading (the default); h2 where the rail is the section's only list. */
   headingLevel?: 2 | 3
 }
 
-const { alerts, sizes, layout, brief = false, headingLevel = 3 } = Astro.props
+const {
+  alerts,
+  sizes,
+  layout,
+  brief = false,
+  prioritizeFirstPhoto = false,
+  headingLevel = 3,
+} = Astro.props
+const priorityIndex = prioritizeFirstPhoto ? alerts.findIndex((alert) => alert.photoUrl) : -1
 const now = new Date()
 
 // One set per page, shared by every list on it (lib/view-transition.ts).
@@ -57,7 +66,7 @@ const taken = takenTransitionNames(Astro.locals)
 >
   {
     alerts.map(
-      (alert) =>
+      (alert, index) =>
         alert.photoUrl && (
           <li
             class:list={[
@@ -70,10 +79,11 @@ const taken = takenTransitionNames(Astro.locals)
             <Print
               href={`/larm/${alert.id}`}
               src={alertPhotoSrc(alert.photoUrl, "480")}
-              srcset={alertPhotoSrcset(alert.photoUrl, "feed")}
+              srcset={alertPhotoSrcset(alert.photoUrl, "print")}
               sizes={sizes}
               width={480}
               height={320}
+              priority={index === priorityIndex}
               transition={transitionName(taken, "larm", alert.id)}
             />
             <div class="flex flex-col gap-0.5">

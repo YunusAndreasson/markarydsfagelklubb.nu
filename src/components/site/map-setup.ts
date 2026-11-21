@@ -6,19 +6,13 @@ import boundary from "@/data/markaryd-boundary.json"
  * What every map on the site shares: the tiles, the kommun's outline, the
  * motion and scroll manners, and the tooltip text (docs/design.md, "Lokaler").
  *
- * **Leaflet is loaded here, inside a function, never at a module's top.** It
- * reads `window` while its module body runs, so it must never reach the
- * Worker bundle; {@link loadLeaflet} also keeps it out of a page's first load
- * until a map nears the screen (`*-map.client.ts`).
+ * The map scripts import this module and Leaflet when a map nears the screen.
+ * Leaflet reads `window` as it loads, so it stays out of the Worker bundle.
  *
  * Nothing here knows about larm or lokaler; the map modules bring their own marks.
  */
 
 export type Leaflet = typeof import("leaflet")
-
-export async function loadLeaflet(): Promise<Leaflet> {
-  return (await import("leaflet")).default
-}
 
 /** Standard OpenStreetMap raster tiles. The host is in the CSP's `img-src`. */
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -50,6 +44,7 @@ export function createSiteMap(
   { still = false, ...options }: MapOptions & { still?: boolean } = {}
 ): SiteMap {
   const quiet = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const canObserveSize = typeof ResizeObserver !== "undefined"
   const map = L.map(element, {
     scrollWheelZoom: false,
     dragging: !still,
@@ -62,10 +57,25 @@ export function createSiteMap(
     zoomAnimation: !quiet,
     fadeAnimation: !quiet,
     markerZoomAnimation: !quiet,
+    trackResize: !canObserveSize,
     ...options,
   })
 
-  L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 18 }).addTo(map)
+  // The map can change width without a window resize, for example when a
+  // surrounding layout expands. Leaflet's default listener misses that.
+  if (canObserveSize && options.trackResize === undefined) {
+    const resize = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false, debounceMoveend: true })
+    })
+    resize.observe(element)
+    map.once("unload", () => resize.disconnect())
+  }
+
+  const tiles = L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 18 })
+  // Leaflet can initialize successfully even if the tile server is unreachable.
+  // Keep the text fallback until the first actual tile is available.
+  tiles.once("tileload", () => element.setAttribute("data-map-ready", ""))
+  tiles.addTo(map)
 
   // The kommun the whole site is about, as a hairline. No fill: it frames
   // the marks and shows which fall outside, without tinting the map.

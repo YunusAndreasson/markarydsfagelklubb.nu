@@ -1,9 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* The optical-size axis gives large headings Inter's display cut automatically
-   (docs/design.md). +25 KB over the plain variable file for the Latin subset. */
-@import "@fontsource-variable/inter/opsz.css";
+/* Alegreya sets the display headings, so Inter only needs its weight axis
+   for running text, labels and controls. */
+@import "@fontsource-variable/inter/wght.css";
 /* Headings and species names (docs/design.md, "Dagslistan"). Inter stays for
    running text, dates and controls, which keeps the site beside the app. */
 @import "@fontsource-variable/alegreya/wght.css";
@@ -24,7 +24,7 @@
     --font-display: 'Alegreya Variable', Georgia, serif;
     --color-gran: var(--gran);
     --color-reflex: var(--reflex);
-    --font-sans: 'Inter Variable', sans-serif;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);

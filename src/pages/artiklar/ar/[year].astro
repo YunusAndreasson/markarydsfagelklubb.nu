@@ -10,6 +10,7 @@ import {
   listPublishedArticles,
   loadNavigation,
 } from "@/lib/public-content"
+import { stockholmYear } from "@/lib/stockholm-time"
 
 /** One year of the articles: what WordPress's date archives answered. */
 
@@ -18,22 +19,26 @@ const PAGE_SIZE = 20
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 
-const year = Number(Astro.params.year)
 const now = new Date()
-const [navigation, categories, years] = await Promise.all([
+const yearParam = Astro.params.year ?? ""
+if (!/^[1-9]\d{3}$/.test(yearParam)) return new Response(null, { status: 404 })
+const year = Number(yearParam)
+if (year > stockholmYear(now)) return new Response(null, { status: 404 })
+
+const params = Astro.url.searchParams
+const [navigation, categories, years, page] = await Promise.all([
   loadNavigation(db),
   listPublicCategories(db),
   listArticleYears(db, now),
+  listPublishedArticles(db, {
+    limit: PAGE_SIZE,
+    year,
+    before: decodeCursor(params.get("fore")),
+    after: decodeCursor(params.get("efter")),
+  }),
 ])
+if (!years) return new Response(null, { status: 503 })
 if (!years.includes(year)) return new Response(null, { status: 404 })
-
-const params = Astro.url.searchParams
-const page = await listPublishedArticles(db, {
-  limit: PAGE_SIZE,
-  year,
-  before: decodeCursor(params.get("fore")),
-  after: decodeCursor(params.get("efter")),
-})
 if (!page) return new Response(null, { status: 500 })
 ---
 

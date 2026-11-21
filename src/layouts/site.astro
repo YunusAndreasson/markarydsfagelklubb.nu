@@ -1,5 +1,7 @@
 ---
 import logo from "@/assets/logo.webp"
+import logo48 from "@/assets/logo-48.webp"
+import logo96 from "@/assets/logo-96.webp"
 /**
  * The club's emblem, the dipper of 1986, from the app
  * (`../mafk-mobie/assets/images/splash-icon.png`, which the app shows on both
@@ -169,7 +171,16 @@ const footerGroups = [
     <footer class="surface-gran" lang={chromeLang}>
       <div class="mx-auto grid w-full max-w-page grid-cols-2 gap-x-6 gap-y-10 px-4 pt-12 pb-14 sm:gap-x-8 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-20 md:pt-14 md:pb-16">
         <div class="col-span-2 flex items-start gap-3 md:col-span-1">
-          <img src={logo.src} width={logo.width} height={logo.height} alt="" loading="lazy" class="size-10 shrink-0" />
+          <img
+            src={logo48.src}
+            srcset={`${logo48.src} 48w, ${logo96.src} 96w, ${logo.src} 144w`}
+            sizes="2.5rem"
+            width="40"
+            height="40"
+            alt=""
+            loading="lazy"
+            class="size-10 shrink-0"
+          />
           <div class="flex flex-col gap-1 text-sm">
             <p class="text-foreground font-semibold">{SITE_NAME}</p>
             <p class="text-muted-foreground">{TAGLINE}</p>

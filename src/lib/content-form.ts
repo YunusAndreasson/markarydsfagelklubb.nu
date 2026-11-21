@@ -1,7 +1,11 @@
 import { DEFAULT_EVENT_KIND, type EventKind, isEventKind } from "./event-kind"
 import { MONTH_KEY_PATTERN } from "./event-month"
 import { isValidSlug, RESERVED_ARTICLE_SLUGS, RESERVED_TOP_LEVEL_SLUGS, slugify } from "./slug"
-import { parseStockholmInputValue, startOfStockholmDay } from "./stockholm-time"
+import {
+  parseStockholmInputValue,
+  startOfStockholmDay,
+  toStockholmInputValue,
+} from "./stockholm-time"
 
 /**
  * The admin's edit forms, read and checked. Pure, so every rule is tested
@@ -72,11 +76,12 @@ function body(form: FormData): string | null {
   return typeof value === "string" ? value : null
 }
 
-/** "" → null; a positive integer → itself; anything else → undefined (invalid). */
 /** A submitted id: a number, null for "none", undefined when it isn't an id. */
 export function optionalId(raw: string): number | null | undefined {
   if (raw === "") return null
-  return /^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : undefined
+  if (!/^[1-9]\d{0,15}$/.test(raw)) return undefined
+  const id = Number(raw)
+  return Number.isSafeInteger(id) ? id : undefined
 }
 
 function checkTitle(title: string, errors: FieldErrors, field = "title"): void {
@@ -180,8 +185,8 @@ export type EventForm = {
   contact_phone: string
   /** "2026-11-24": a day, as the column stores it. */
   signup_deadline: string | null
-  starts_at: Date
-  ends_at: Date | null
+  starts_at: string
+  ends_at: string | null
   all_day: boolean
   /** null: the editor wasn't there, keep the saved description. */
   body_html: string | null
@@ -199,7 +204,10 @@ function checkStart(raw: string, errors: FieldErrors): Date | null {
   return parsed
 }
 
-export function parseEventForm(form: FormData): Parsed<EventForm> {
+export function parseEventForm(
+  form: FormData,
+  current?: Pick<EventForm, "starts_at" | "ends_at" | "all_day"> | null
+): Parsed<EventForm> {
   const errors: FieldErrors = {}
   const title = text(form, "title")
   checkTitle(title, errors)
@@ -239,16 +247,19 @@ export function parseEventForm(form: FormData): Parsed<EventForm> {
   const allDay = form.get("all_day") === "on"
   // An all-day event keeps whatever hour was left in the form out of the
   // database: the day is the whole fact.
-  const atDay = (value: Date) => (allDay ? startOfStockholmDay(value) : value)
+  const timestamp = (raw: string, value: Date, saved?: string | null) =>
+    current?.all_day === allDay && saved && raw === toStockholmInputValue(saved)
+      ? saved
+      : (allDay ? startOfStockholmDay(value) : value).toISOString()
 
-  const start = checkStart(text(form, "starts_at"), errors)
+  const rawStart = text(form, "starts_at")
+  const start = checkStart(rawStart, errors)
   const rawEnd = text(form, "ends_at")
-  let end: Date | null = null
-  if (rawEnd) {
-    end = parseStockholmInputValue(rawEnd)
-    if (!end) errors.ends_at = MESSAGES.endInvalid
-  }
-  if (start && end && atDay(end).getTime() < atDay(start).getTime()) {
+  const end = rawEnd ? parseStockholmInputValue(rawEnd) : null
+  if (rawEnd && !end) errors.ends_at = MESSAGES.endInvalid
+  const startsAt = start ? timestamp(rawStart, start, current?.starts_at) : null
+  const endsAt = end ? timestamp(rawEnd, end, current?.ends_at) : null
+  if (startsAt && endsAt && Date.parse(endsAt) < Date.parse(startsAt)) {
     errors.ends_at = MESSAGES.endBeforeStart
   }
 
@@ -257,7 +268,7 @@ export function parseEventForm(form: FormData): Parsed<EventForm> {
   const publishAt = checkPublishAt(text(form, "publish_at"), errors)
 
   // The one field nothing can stand in for: without it there is no event.
-  if (!start) return { ok: false, errors }
+  if (!startsAt) return { ok: false, errors }
 
   return done(errors, {
     title,
@@ -269,8 +280,8 @@ export function parseEventForm(form: FormData): Parsed<EventForm> {
     contact_name: contactName,
     contact_phone: contactPhone,
     signup_deadline: deadline || null,
-    starts_at: atDay(start),
-    ends_at: end ? atDay(end) : null,
+    starts_at: startsAt,
+    ends_at: endsAt,
     all_day: allDay,
     body_html: body(form),
     publish_at: publishAt,
@@ -408,5 +419,5 @@ export function parseLokalPointForm(form: FormData): Parsed<LokalPointForm> {
 
 /** A row id from a route parameter, or null for anything that isn't one. */
 export function parseRouteId(value: string | undefined): number | null {
-  return value !== undefined && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null
+  return optionalId(value ?? "") ?? null
 }

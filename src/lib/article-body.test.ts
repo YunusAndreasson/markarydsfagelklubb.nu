@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { linkPhones, linkPhotos, photoRatio, renderBody, withGalleries } from "./article-body"
+import {
+  linkPhones,
+  linkPhotos,
+  photoLink,
+  photoRatio,
+  renderBody,
+  withGalleries,
+} from "./article-body"
 import { SITE_MEDIA_PUBLIC_PREFIX } from "./media"
 
 const figure = (n: number) => `<figure><img src="${n}.webp"><figcaption>${n}</figcaption></figure>`
@@ -9,6 +16,16 @@ const cell = (photo: string, ratio = 1.5) =>
   `<div class="gallery-cell" style="--ratio: ${ratio}">${photo}</div>`
 const row = (...cells: string[]) => `<div class="gallery-row">${cells.join("")}</div>`
 const gallery = (...rows: string[]) => `<div class="content-gallery">${rows.join("")}</div>`
+
+it("uses the width of the same candidate it opens, ignoring malformed descriptors", () => {
+  const url = (width: number) => `${SITE_MEDIA_PUBLIC_PREFIX}test/${width}.webp`
+  const srcset = `${url(1600)} 2x 1600w, ${url(960)} 960w, ${url(480)} 480w`
+  expect(photoLink(url(480), srcset, 480, 320)).toEqual({
+    href: url(960),
+    width: 960,
+    height: 640,
+  })
+})
 
 describe("withGalleries", () => {
   it("lays a run of photos out two to a row", () => {

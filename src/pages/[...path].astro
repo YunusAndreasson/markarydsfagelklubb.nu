@@ -6,8 +6,8 @@ import PageHeader from "@/components/site/PageHeader.astro"
 import Section from "@/components/site/Section.astro"
 import SubpageList from "@/components/site/SubpageList.astro"
 import SiteLayout from "@/layouts/site.astro"
-import { hrefOf, resolvePath } from "@/lib/page-tree"
-import { loadNavigation, loadPageBody, type PublicPageRow } from "@/lib/public-content"
+import { hrefOf } from "@/lib/page-tree"
+import { loadPublicPageAtPath, type PublicPageRow } from "@/lib/public-content"
 import { isValidSlug, RESERVED_TOP_LEVEL_SLUGS } from "@/lib/slug"
 
 // Pages at their WordPress paths (docs/roadmap.md, D6), found in the page tree.
@@ -25,13 +25,11 @@ if (
   return new Response(null, { status: 404 })
 }
 
-const navigation = await loadNavigation(db)
-const node = resolvePath(navigation.tree, segments)
-if (!node) return new Response(null, { status: 404 })
-
-const page = await loadPageBody(db, node.id)
-if (page === "error") return new Response(null, { status: 500 })
-if (!page) return new Response(null, { status: 404 })
+const content = await loadPublicPageAtPath(db, segments)
+if (content === "unavailable") return new Response(null, { status: 503 })
+if (content === "error") return new Response(null, { status: 500 })
+if (!content) return new Response(null, { status: 404 })
+const { navigation, node, page } = content
 
 // A section page lists what's in it.
 const children = node.children as (typeof node & Pick<PublicPageRow, "description">)[]

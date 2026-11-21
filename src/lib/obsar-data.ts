@@ -12,6 +12,21 @@ export function obsarStore(): Kv | null {
   return kv
 }
 
+/** A year and its archive index can arrive independently in KV. */
+export async function readObsarYear(kv: Kv | null, year: number, thisYear: number) {
+  const [history, stats] = await Promise.all([
+    kv ? store.readHistory(kv).catch(() => undefined) : undefined,
+    kv ? store.readYear(kv, year).catch(() => undefined) : undefined,
+  ])
+  const years = new Set(history?.years.map((entry) => entry.year))
+  if (year !== thisYear && !years.has(year) && !stats) {
+    return history === undefined || stats === undefined ? ("unavailable" as const) : null
+  }
+  years.add(year)
+  years.add(thisYear)
+  return { years: [...years], stats: stats ?? null }
+}
+
 export { OBSAR_PAGES } from "@/lib/obsar"
 export { store }
 

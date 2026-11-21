@@ -4,6 +4,7 @@ import {
   mediaFallbackUrl,
   mediaSrcset,
   srcsetIsSiteMedia,
+  widestMediaCandidate,
 } from "./media"
 
 /**
@@ -69,21 +70,13 @@ export function attributesOf(tag: string): Map<string, string> {
 const positiveInteger = (value: string | undefined): number =>
   value !== undefined && /^\d+$/.test(value) ? Number(value) : 0
 
-/** The widest `480w` descriptor in a srcset, or 0. */
-export function widestCandidate(srcset: string): number {
-  let widest = 0
-  for (const candidate of srcset.split(",")) {
-    const match = /\s(\d+)w$/.exec(candidate.trim())
-    if (match) widest = Math.max(widest, Number(match[1]))
-  }
-  return widest
-}
+type BodyPhoto = { image: TeaserImage; start: number; end: number }
 
-/** The site's own images in a stored body, in order, up to `limit`. */
-export function bodyImages(html: string, limit = Number.POSITIVE_INFINITY): TeaserImage[] {
-  const images: TeaserImage[] = []
-  for (const [tag] of html.matchAll(IMG_TAG)) {
-    if (images.length >= limit) break
+function* bodyPhotos(html: string, limit: number): Generator<BodyPhoto> {
+  if (limit <= 0) return
+  let count = 0
+  for (const match of html.matchAll(IMG_TAG)) {
+    const [tag] = match
     const attributes = attributesOf(tag)
     const src = attributes.get("src") ?? ""
     const srcset = attributes.get("srcset") ?? ""
@@ -94,15 +87,24 @@ export function bodyImages(html: string, limit = Number.POSITIVE_INFINITY): Teas
     const width = positiveInteger(attributes.get("width"))
     const height = positiveInteger(attributes.get("height"))
     const known = width > 0 && height > 0
-    images.push({
-      src,
-      srcset,
-      width: known ? width : width || widestCandidate(srcset),
-      height: known ? height : 0,
-      alt: attributes.get("alt") ?? "",
-    })
+    yield {
+      start: match.index,
+      end: match.index + tag.length,
+      image: {
+        src,
+        srcset,
+        width: width || widestMediaCandidate(srcset)?.width || 0,
+        height: known ? height : 0,
+        alt: attributes.get("alt") ?? "",
+      },
+    }
+    if (++count >= limit) return
   }
-  return images
+}
+
+/** The site's own images in a stored body, in order, up to `limit`. */
+export function bodyImages(html: string, limit = Number.POSITIVE_INFINITY): TeaserImage[] {
+  return Array.from(bodyPhotos(html, limit), ({ image }) => image)
 }
 
 export function isHeroWorthy(image: TeaserImage): boolean {
@@ -126,8 +128,16 @@ export function coverImage(cover: MediaImage): TeaserImage {
  */
 export function pickTeaserImage(cover: MediaImage | null, html: string): TeaserImage | null {
   if (cover) return coverImage(cover)
-  const images = bodyImages(html, SCANNED)
-  return images.find(isHeroWorthy) ?? images.find((image) => image.width >= TILE_WIDTH) ?? null
+  return pickBodyPhoto(html)?.image ?? null
+}
+
+function pickBodyPhoto(html: string): BodyPhoto | null {
+  let tile: BodyPhoto | null = null
+  for (const photo of bodyPhotos(html, SCANNED)) {
+    if (isHeroWorthy(photo.image)) return photo
+    if (!tile && photo.image.width >= TILE_WIDTH) tile = photo
+  }
+  return tile
 }
 
 const PARAGRAPH = /<p>([\s\S]*?)<\/p>/g
@@ -264,41 +274,36 @@ export function liftHero(
   html: string
 ): { hero: Hero | null; body: string } {
   if (cover) return { hero: { ...coverImage(cover), caption: null, wide: true }, body: html }
-  const image = pickTeaserImage(null, html)
-  if (!image) return { hero: null, body: html }
+  const photo = pickBodyPhoto(html)
+  if (!photo) return { hero: null, body: html }
 
-  for (const match of html.matchAll(IMG_TAG)) {
-    if (attributesOf(match[0]).get("src") !== image.src) continue
-    let start = match.index
-    let end = start + match[0].length
-    let caption: string | null = null
-    const before = html.slice(0, start)
+  const { image } = photo
+  let { start, end } = photo
+  let caption: string | null = null
 
-    const figureOpen = FIGURE_OPEN.exec(before)
-    const figureClose = figureOpen ? html.indexOf("</figure>", end) : -1
-    if (figureOpen && figureClose !== -1) {
-      const figure = html.slice(figureOpen.index, figureClose)
-      caption = FIGCAPTION.exec(figure)?.[1]?.trim() || null
-      start = figureOpen.index
-      end = figureClose + "</figure>".length
-    } else {
-      // Two imported posts link a photo to itself; the link goes with it.
-      const linkOpen = LINK_OPEN.exec(before)
-      const linkClose = linkOpen ? LINK_CLOSE.exec(html.slice(end)) : null
-      if (linkOpen && linkClose) {
-        start = linkOpen.index
-        end += linkClose[0].length
-      }
-      const paragraphOpen = PARAGRAPH_OPEN.exec(html.slice(0, start))
-      const paragraphClose = PARAGRAPH_CLOSE.exec(html.slice(end))
-      if (paragraphOpen && paragraphClose) {
-        start = paragraphOpen.index
-        end += paragraphClose[0].length
-      }
-    }
-    const body = `${html.slice(0, start)}${html.slice(end)}`
-    return { hero: { ...image, caption, wide: isHeroWorthy(image) }, body }
+  // Imported photos can have their own link inside the paragraph or figure.
+  const linkOpen = LINK_OPEN.exec(html.slice(0, start))
+  const linkClose = linkOpen ? LINK_CLOSE.exec(html.slice(end)) : null
+  if (linkOpen && linkClose) {
+    start = linkOpen.index
+    end += linkClose[0].length
   }
-  // The chosen photo always comes from this body; this is only a guard.
-  return { hero: null, body: html }
+
+  const figureOpen = FIGURE_OPEN.exec(html.slice(0, start))
+  const figureClose = figureOpen ? html.indexOf("</figure>", end) : -1
+  if (figureOpen && figureClose !== -1) {
+    const figure = html.slice(figureOpen.index, figureClose)
+    caption = FIGCAPTION.exec(figure)?.[1]?.trim() || null
+    start = figureOpen.index
+    end = figureClose + "</figure>".length
+  } else {
+    const paragraphOpen = PARAGRAPH_OPEN.exec(html.slice(0, start))
+    const paragraphClose = PARAGRAPH_CLOSE.exec(html.slice(end))
+    if (paragraphOpen && paragraphClose) {
+      start = paragraphOpen.index
+      end += paragraphClose[0].length
+    }
+  }
+  const body = `${html.slice(0, start)}${html.slice(end)}`
+  return { hero: { ...image, caption, wide: isHeroWorthy(image) }, body }
 }

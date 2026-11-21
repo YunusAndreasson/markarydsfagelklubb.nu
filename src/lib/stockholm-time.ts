@@ -193,14 +193,16 @@ export function formatDate(value: Date | string, format: DateFormat): string {
  * so the 25-hour night when summer time ends is still one day.
  */
 export function dayLabel(value: Date | string, now: Date = new Date()): string {
-  const day = startOfStockholmDay(value).getTime()
-  const today = startOfStockholmDay(now).getTime()
+  const day = stockholmIsoDate(value)
+  const today = stockholmIsoDate(now)
   if (day === today) return "i dag"
-  // Twelve hours before midnight is always inside yesterday, 23 hours long or 25.
-  if (day === startOfStockholmDay(new Date(today - 12 * 3_600_000)).getTime()) return "i går"
+  // Move back one calendar date using UTC arithmetic on the local date string.
+  const yesterday = new Date(`${today}T00:00:00Z`)
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1)
+  if (day === yesterday.toISOString().slice(0, 10)) return "i går"
   const short = formatDate(value, "short")
-  const year = stockholmYear(value)
-  return year === stockholmYear(now) ? short : `${short} ${year}`
+  const year = day.slice(0, 4)
+  return year === today.slice(0, 4) ? short : `${short} ${year}`
 }
 
 /**
@@ -221,10 +223,10 @@ export function groupByDay<T>(
   items: readonly T[],
   dateOf: (item: T) => Date | string
 ): { day: string; items: T[] }[] {
-  const groups: { key: number; day: string; items: T[] }[] = []
+  const groups: { key: string; day: string; items: T[] }[] = []
   for (const item of items) {
     const date = dateOf(item)
-    const key = startOfStockholmDay(date).getTime()
+    const key = stockholmIsoDate(date)
     const last = groups.at(-1)
     if (last?.key === key) last.items.push(item)
     else groups.push({ key, day: new Date(date).toISOString(), items: [item] })
@@ -303,21 +305,22 @@ export function dateParts(
 }
 
 /**
- * The year to print on a dated list's row, or null. "changes": on the first row
+ * The year labels to print on a dated list, in row order. "changes": on the first row
  * and wherever the year changes from the row above (an archive). "other-years":
  * only on rows that aren't this year (a list that is mostly recent).
  */
-export function listYear<T>(
+export function listYears<T>(
   items: readonly T[],
-  index: number,
   dateOf: (item: T) => Date | string,
   mode: "changes" | "other-years",
   now: Date = new Date()
-): number | null {
-  const item = items[index]
-  if (item === undefined) return null
-  if (mode === "other-years") return yearUnlessThis(dateOf(item), now)
-  const year = stockholmYear(dateOf(item))
-  const previous = items[index - 1]
-  return previous !== undefined && stockholmYear(dateOf(previous)) === year ? null : year
+): (number | null)[] {
+  if (items.length === 0) return []
+  let referenceYear = mode === "other-years" ? stockholmYear(now) : undefined
+  return items.map((item) => {
+    const year = stockholmYear(dateOf(item))
+    const label = year === referenceYear ? null : year
+    if (mode === "changes") referenceYear = year
+    return label
+  })
 }

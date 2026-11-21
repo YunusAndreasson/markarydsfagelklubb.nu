@@ -117,7 +117,7 @@ export function sitemapEntries(sources: SitemapSources): SitemapEntry[] {
   for (const slug of sources.lokalSlugs) add(`/lokaler/${slug}`)
   for (const slug of sources.speciesSlugs) add(`/arter/${slug}`)
 
-  // This year lives at the plain URL; its year URL 301s there.
+  // This year lives at the plain URL, where its dated URL temporarily redirects.
   const thisYear = stockholmYear(sources.now)
   const pastYears = [...new Set(sources.obsarYears)]
     .filter((year) => year < thisYear)

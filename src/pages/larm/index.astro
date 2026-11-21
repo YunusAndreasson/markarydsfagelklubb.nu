@@ -27,13 +27,15 @@ const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 
 const params = Astro.url.searchParams
-const pagingNewer = params.has("efter") && !params.has("fore")
+const before = decodeAlertCursor(params.get("fore"))
+const after = decodeAlertCursor(params.get("efter"))
+const pagingNewer = after !== null && before === null
 const [navigation, page] = await Promise.all([
   loadNavigation(db),
   listPublicAlerts({
     limit: PAGE_SIZE,
-    before: decodeAlertCursor(params.get("fore")),
-    after: decodeAlertCursor(params.get("efter")),
+    before,
+    after,
   }),
 ])
 if (!page.ok) return new Response(null, { status: 500 })
@@ -65,7 +67,7 @@ const link = (param: "fore" | "efter", cursor: Parameters<typeof encodeAlertCurs
 
     {
       alerts.length === 0 ? (
-        params.has("fore") || params.has("efter") ? (
+        before || after ? (
           <EmptyNote>
             Det finns inga fler larm åt det hållet. <a href="/larm" class="link">Till de senaste larmen</a>.
           </EmptyNote>
@@ -83,7 +85,7 @@ const link = (param: "fore" | "efter", cursor: Parameters<typeof encodeAlertCurs
               note={rest.length > 0 ? `${day.items.length} larm om ${count} ${count === 1 ? "art" : "arter"}` : null}
               dated
             >
-              <AlertList alerts={highlights} headingLevel={3} clockOnly />
+              <AlertList alerts={highlights} headingLevel={3} clockOnly prioritizeFirstPhoto={index === 0} />
               {rest.length > 0 && (
                 <LarmFold count={rest.length}>
                   <AlertList alerts={rest} headingLevel={3} clockOnly compact photos={false} />

@@ -84,6 +84,22 @@ export function nearestMonths(
   return { previous: key(latestBefore), next: key(earliestAfter) }
 }
 
+/** Events already on this page can also put something in a neighbouring month. */
+export function continuingMonths(
+  events: readonly { starts_at: string; ends_at: string | null }[],
+  { start, end }: MonthRange
+): { previous: string | null; next: string | null } {
+  const first = start.getTime()
+  const last = end.getTime()
+  const previous = events.some((event) => Date.parse(event.starts_at) < first)
+    ? new Date(first - 1).toISOString()
+    : null
+  const next = events.some((event) => event.ends_at && Date.parse(event.ends_at) >= last)
+    ? end.toISOString()
+    : null
+  return nearestMonths(previous, next)
+}
+
 /**
  * Split a list already sorted by date into its months, in the order they
  * appear. The upcoming programme prints a heading whenever the month changes,

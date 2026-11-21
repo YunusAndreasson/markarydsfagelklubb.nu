@@ -1,3 +1,5 @@
+import { isCursorTimestamp } from "./cursor-timestamp"
+
 /**
  * Keyset paging for article lists. Supabase caps a response at 1 000 rows and
  * offsets get slower and shift under inserts, so the list pages by its sort
@@ -10,7 +12,6 @@
 
 export type Cursor = { publishedAt: string; id: number }
 
-const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/
 const SEPARATOR = "~"
 
 export function encodeCursor(cursor: Cursor): string {
@@ -24,8 +25,9 @@ export function decodeCursor(value: string | null | undefined): Cursor | null {
   if (at === -1) return null
   const publishedAt = value.slice(0, at)
   const idText = value.slice(at + 1)
-  if (!TIMESTAMP.test(publishedAt) || !/^[1-9]\d{0,15}$/.test(idText)) return null
-  return { publishedAt, id: Number(idText) }
+  if (!/^[1-9]\d{0,15}$/.test(idText) || !isCursorTimestamp(publishedAt)) return null
+  const id = Number(idText)
+  return Number.isSafeInteger(id) ? { publishedAt, id } : null
 }
 
 // Values with ":" "," "." or "+" must be double-quoted inside a PostgREST

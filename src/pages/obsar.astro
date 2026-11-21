@@ -39,7 +39,7 @@ import { loadNavigation, loadPageBody, type PublicPageRow } from "@/lib/public-c
 import { migration, thisWeek } from "@/lib/season"
 import { buildSpecies, taxonSlugs } from "@/lib/species"
 import { countWord } from "@/lib/species-page"
-import { stockholmYear, toStockholmInputValue } from "@/lib/stockholm-time"
+import { stockholmIsoDate, stockholmYear } from "@/lib/stockholm-time"
 import { missingBirds, unusualBirds } from "@/lib/year-watch"
 
 /**
@@ -52,7 +52,21 @@ import { missingBirds, unusualBirds } from "@/lib/year-watch"
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 
+const now = new Date()
+const today = stockholmIsoDate(now)
+const year = stockholmYear(now)
+const kv = obsarStore()
+const statistics = Promise.all([
+  kv ? store.readHistory(kv).catch(() => null) : null,
+  kv ? store.readYear(kv, year).catch(() => null) : null,
+  kv ? store.readRecent(kv).catch(() => null) : null,
+  kv ? store.readSeason(kv).catch(() => null) : null,
+  kv ? store.readNames(kv).catch(() => null) : null,
+  kv ? store.readTaxa(kv).catch(() => null) : null,
+])
+
 const navigation = await loadNavigation(db)
+if (!navigation.available) return new Response(null, { status: 503 })
 const node = navigation.tree.roots.find((root) => root.slug === "obsar")
 if (!node) return new Response(null, { status: 404 })
 const page = await loadPageBody(db, node.id)
@@ -62,20 +76,7 @@ if (!page) return new Response(null, { status: 404 })
 type Child = typeof node & Pick<PublicPageRow, "description">
 const { report, regions } = groupObsar(node.children as Child[])
 
-const now = new Date()
-const today = toStockholmInputValue(now).slice(0, 10)
-const year = stockholmYear(now)
-const kv = obsarStore()
-const [history, stats, recent, season, names, taxa] = kv
-  ? await Promise.all([
-      store.readHistory(kv),
-      store.readYear(kv, year),
-      store.readRecent(kv),
-      store.readSeason(kv).catch(() => null),
-      store.readNames(kv).catch(() => null),
-      store.readTaxa(kv).catch(() => null),
-    ])
-  : [null, null, null, null, null, null]
+const [history, stats, recent, season, names, taxa] = await statistics
 // "Så här års" (docs/design.md): what usually arrives or leaves around now.
 const seasonWeek = thisWeek(season, now, stats)
 const seasonSlugs = taxonSlugs(
@@ -218,6 +219,7 @@ const paceSentence =
               <ChartFigure
                 chart={{ kind: "artkurva", data: curves }}
                 fallback={curveSvg}
+                interactiveOnRequest
                 legend={curveLegend}
                 box="aspect-[4/3] sm:aspect-[16/7]"
                 inset="16px 96px 28px 32px"

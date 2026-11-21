@@ -78,7 +78,7 @@ const [
   clubRarity,
 ] = await Promise.all([
   loadNavigation(db),
-  listPublishedArticles(db, { limit: 10 }),
+  listPublishedArticles(db, { limit: 10, includeLeadOpening: true }),
   listPublicAlerts({ limit: LARM_WINDOW }),
   listUpcomingEvents(db, { limit: 3, from: startOfStockholmDay(now) }),
   kv ? store.readHistory(kv).catch(() => null) : null,
@@ -159,6 +159,7 @@ const nextTransition = nextStory ? transitionName(taken, "artikel", nextStory.id
     lead && (
       <HomeLead
         lead={lead}
+        opening={page?.leadOpening ?? null}
         image={leadImage}
         poster={leadAside}
         nextStory={nextStory}

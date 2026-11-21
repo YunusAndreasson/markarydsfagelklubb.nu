@@ -207,16 +207,11 @@ export function arter(count: number, { digits = false } = {}): string {
   return `${figure}\u00a0${count === 1 ? "art" : "arter"}`
 }
 
-/** A route's year: none means this year; anything else must be a year with data. */
-export function parseYearParam(
-  param: string | undefined,
-  years: readonly number[],
-  thisYear: number
-): number | null {
+/** A route's year: none means this year. Data availability is checked separately. */
+export function parseYearParam(param: string | undefined, thisYear: number): number | null {
   if (param === undefined || param === "") return thisYear
   if (!/^\d{4}$/.test(param)) return null
-  const year = Number(param)
-  return years.includes(year) || year === thisYear ? year : null
+  return Number(param)
 }
 
 /** Runs of species by the month they arrived in. */

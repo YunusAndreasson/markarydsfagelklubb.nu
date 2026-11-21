@@ -17,6 +17,7 @@ export type PhotoTransform = {
 }
 
 const VARIANTS = {
+  "240": { width: 240 },
   /** Width only, the photo's own shape: every page that shows a larm photo. */
   "480": { width: 480 },
   "960": { width: 960 },
@@ -45,8 +46,8 @@ export function alertPhotoSrc(photoUrl: string, variant: PhotoVariant): string {
 }
 
 const SETS = {
-  /** The /larm feed's column and the rail's 3:2 prints, cropped by CSS. */
-  feed: ["480", "960"],
+  /** Prints in lists and rails, with larger choices for high-density displays. */
+  print: ["240", "480", "960"],
   /** A larm's own page, shown whole at up to 45rem. */
   detail: ["960", "1600"],
 } as const satisfies Record<string, readonly PhotoVariant[]>

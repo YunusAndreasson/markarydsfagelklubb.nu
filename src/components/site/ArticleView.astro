@@ -4,12 +4,13 @@ import PageHeader from "@/components/site/PageHeader.astro"
 import PhotoViewer from "@/components/site/PhotoViewer.astro"
 import { photoLink, renderBody } from "@/lib/article-body"
 import type { FullArticle } from "@/lib/public-content"
-import { dateParts, formatDate, isoDateTime, stockholmYear } from "@/lib/stockholm-time"
+import { dateParts, isoDateTime, stockholmYear } from "@/lib/stockholm-time"
 import { liftHero } from "@/lib/teaser"
 import { takenTransitionNames, transitionName } from "@/lib/view-transition"
 
 interface Props {
   article: FullArticle
+  content?: ReturnType<typeof liftHero>
 }
 
 // The article page and the admin's preview render the same thing.
@@ -17,7 +18,7 @@ const { article } = Astro.props
 const published = article.published_at
 // The photo the lists show opens the article (docs/design.md, "Lupen"), and
 // leaves the body so it doesn't print twice.
-const { hero, body } = liftHero(article.cover, article.body_html)
+const { hero, body } = Astro.props.content ?? liftHero(article.cover, article.body_html)
 // Named before the aside's list asks, so the article's own photo gets the name.
 const heroTransition = transitionName(takenTransitionNames(Astro.locals), "artikel", article.id)
 // The hero opens in the viewer like a photo in the body.

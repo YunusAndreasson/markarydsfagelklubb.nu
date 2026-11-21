@@ -268,6 +268,21 @@ describe("liftHero", () => {
     expect(rest).toBe("<p>Före</p><p>Efter</p>")
   })
 
+  it("lifts the selected figure when the same URL appears with different dimensions", () => {
+    const first = `<figure>${imported("same", 480, 640)}<figcaption>Stående</figcaption></figure>`
+    const second = `<figure>${imported("same", 1600, 900)}<figcaption>Liggande</figcaption></figure>`
+    const result = liftHero(null, first + second)
+    expect(result.hero).toMatchObject({ width: 1600, height: 900, caption: "Liggande" })
+    expect(result.body).toBe(first)
+  })
+
+  it("keeps a linked lead photo with its figure caption", () => {
+    const figure = `<figure><a href="${url("wide", 960)}">${wide}</a><figcaption>Foto: Anna</figcaption></figure>`
+    const result = liftHero(null, `<p>Före</p>${figure}<p>Efter</p>`)
+    expect(result.hero?.caption).toBe("Foto: Anna")
+    expect(result.body).toBe("<p>Före</p><p>Efter</p>")
+  })
+
   it("takes the paragraph that held only the photo", () => {
     const { hero, body } = liftHero(null, `<p>Före</p><p>${wide}<br /></p><p>Efter</p>`)
     expect(hero?.caption).toBeNull()

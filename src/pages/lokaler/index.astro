@@ -8,7 +8,7 @@ import PageHeader from "@/components/site/PageHeader.astro"
 import Section from "@/components/site/Section.astro"
 import SiteLayout from "@/layouts/site.astro"
 import { toPin } from "@/lib/lokal"
-import { type LokalReports, reportsByLokal, summarizeReports } from "@/lib/lokal-reports"
+import { summarizeReportsByLokal } from "@/lib/lokal-reports"
 import { obsarStore, store } from "@/lib/obsar-data"
 import { listPublicLokaler } from "@/lib/public-alerts"
 import { loadNavigation } from "@/lib/public-content"
@@ -29,17 +29,13 @@ const kv = obsarStore()
 const [navigation, lokaler, recent] = await Promise.all([
   loadNavigation(db),
   listPublicLokaler(),
-  kv ? store.readRecent(kv) : null,
+  kv ? store.readRecent(kv).catch(() => null) : null,
 ])
 if (!lokaler.ok) return new Response(null, { status: 500 })
 
 // Artportalen's last month, placed at the lokaler (lokal-reports.ts). Without
 // the KV read, or before it holds positions, the page is about larm alone.
-const reports = new Map<number, LokalReports>()
-for (const [id, list] of reportsByLokal(recent?.sightings ?? [], lokaler.value)) {
-  const summary = summarizeReports(list)
-  if (summary) reports.set(id, summary)
-}
+const reports = summarizeReportsByLokal(recent?.sightings ?? [], lokaler.value)
 const REPORTED_SHOWN = 6
 const reported = lokaler.value
   .filter((lokal) => reports.has(lokal.id))

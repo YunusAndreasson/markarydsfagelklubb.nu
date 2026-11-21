@@ -25,9 +25,11 @@ import { dayHeading, groupByDay } from "@/lib/stockholm-time"
 
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
-const navigation = await loadNavigation(db)
 const kv = obsarStore()
-const recent = kv ? await store.readRecent(kv) : null
+const [navigation, recent] = await Promise.all([
+  loadNavigation(db),
+  kv ? store.readRecent(kv).catch(() => null) : null,
+])
 const now = new Date()
 const days = recent ? groupByDay(recent.sightings, (one) => one.start) : []
 const species = recent ? new Set(recent.sightings.map((one) => one.speciesId)).size : 0

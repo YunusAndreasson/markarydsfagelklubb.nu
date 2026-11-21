@@ -9,10 +9,11 @@ import YearStrip from "@/components/site/obsar/YearStrip.astro"
 import PageHeader from "@/components/site/PageHeader.astro"
 import Section from "@/components/site/Section.astro"
 import SiteLayout from "@/layouts/site.astro"
-import { obsarStore, store } from "@/lib/obsar-data"
+import { leagueFrames } from "@/lib/charts/league-frames"
+import { obsarStore, readObsarYear } from "@/lib/obsar-data"
 import { arter, parseYearParam } from "@/lib/obsar-stats"
 import { loadNavigation } from "@/lib/public-content"
-import { stockholmYear, toStockholmInputValue } from "@/lib/stockholm-time"
+import { stockholmIsoDate, stockholmYear } from "@/lib/stockholm-time"
 import { counted } from "@/lib/text"
 
 /**
@@ -26,25 +27,25 @@ const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 const now = new Date()
 const thisYear = stockholmYear(now)
-const kv = obsarStore()
-const [navigation, history] = await Promise.all([
-  loadNavigation(db),
-  kv ? store.readHistory(kv) : null,
-])
-const years = history?.years.map((one) => one.year) ?? []
-const year = parseYearParam(Astro.params.year, years, thisYear)
+const param = Astro.params.year
+const year = parseYearParam(param, thisYear)
 if (year === null) return new Response(null, { status: 404 })
-// This year lives at the plain URL; its own year URL would be a second copy.
-if (year === thisYear && Astro.params.year) return Astro.redirect("/obsar/ligan", 301)
-const stats = kv ? await store.readYear(kv, year) : null
+// The dated URL becomes an archive page at New Year.
+if (year === thisYear && param) return Astro.redirect("/obsar/ligan", 302)
+
+const [navigation, data] = await Promise.all([
+  loadNavigation(db),
+  readObsarYear(obsarStore(), year, thisYear),
+])
+if (data === "unavailable") return new Response(null, { status: 503 })
+if (!data) return new Response(null, { status: 404 })
+const { years, stats } = data
 
 const isCurrent = year === thisYear
-const until = isCurrent ? toStockholmInputValue(now).slice(0, 10) : `${year}-12-31`
-const runners = (stats?.league ?? [])
-  .filter((one) => one.curve && one.curve.length > 0)
-  .slice(0, 12)
-  .map((one) => ({ name: one.name, curve: one.curve ?? [] }))
+const until = isCurrent ? stockholmIsoDate(now) : `${year}-12-31`
+const { dates: frames, runners } = leagueFrames(year, until, stats?.league ?? [])
 const leader = stats?.league[0]
+const artportalenUrl = `https://www.artportalen.se/List/Top/User/F%C3%A5glar/${year}/Kommun/Markaryd`
 const title = `Ligan ${year}`
 /** Shared places print the rank once, as sports tables do. */
 const rows = (stats?.league ?? []).map((one, index, all) => [
@@ -72,7 +73,7 @@ const rows = (stats?.league ?? []).map((one, index, all) => [
       {years.length > 1 && <YearStrip slot="after" years={years} current={year} base="/obsar/ligan" latest={thisYear} label="Ligan" />}
     </PageHeader>
 
-    {!stats && <NotReady href="https://www.artportalen.se/List/Top/User/F%C3%A5glar/2026/Kommun/Markaryd" />}
+    {!stats && <NotReady href={artportalenUrl} />}
 
     {
       runners.length >= 3 && (
@@ -80,7 +81,7 @@ const rows = (stats?.league ?? []).map((one, index, all) => [
           <Fragment slot="lead">
             De tolv främsta och hur många arter de hade vecka för vecka. Tryck på knappen för att se året spelas upp.
           </Fragment>
-          <LeagueRace client:visible year={year} until={until} runners={runners} />
+          <LeagueRace client:visible year={year} frames={frames} runners={runners} />
         </Section>
       )
     }
@@ -100,7 +101,7 @@ const rows = (stats?.league ?? []).map((one, index, all) => [
           <p class="type-caption">
             Räknat från Artportalens öppna data: en art räknas för alla som står med på fyndet. Skyddsklassade fynd ingår inte,
             så siffrorna kan skilja sig något från{" "}
-            <a href={`https://www.artportalen.se/List/Top/User/F%C3%A5glar/${year}/Kommun/Markaryd`} class="link">
+            <a href={artportalenUrl} class="link">
               Artportalens observatörsliga
             </a>.
           </p>

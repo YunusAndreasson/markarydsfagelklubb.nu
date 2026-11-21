@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { LEAGUE_RACE_SIZE, type LeagueRunner } from "@/lib/charts/league-frames"
 import { fontSans, ink } from "@/lib/charts/theme"
 
 /**
@@ -9,64 +10,37 @@ import { fontSans, ink } from "@/lib/charts/theme"
  * only when asked. The table under it on the page has the same numbers in full.
  */
 
-type Runner = { name: string; curve: string[] }
-
 type Props = {
   year: number
-  /** The last day to show, `YYYY-MM-DD`: today for this year, 31 December otherwise. */
-  until: string
-  runners: Runner[]
+  frames: string[]
+  runners: LeagueRunner[]
 }
 
-const SHOWN = 12
 const dayMonthFormat = new Intl.DateTimeFormat("sv-SE", {
   day: "numeric",
   month: "long",
   timeZone: "UTC",
 })
 
-function dateAt(year: number, index: number): string {
-  return new Date(Date.UTC(year, 0, 1 + index)).toISOString().slice(0, 10)
-}
-
-function countAt(curve: string[], date: string): number {
-  let count = 0
-  for (const day of curve) {
-    if (day > date) break
-    count++
-  }
-  return count
-}
-
 type Chart = { setOption: (option: object) => void }
 
-function drawRace(instance: Chart, runners: Runner[], at: string) {
-  const rows = runners.map((runner) => ({ name: runner.name, value: countAt(runner.curve, at) }))
+function drawRace(instance: Chart, runners: LeagueRunner[], frame: number) {
+  const rows = runners.map((runner) => ({ name: runner.name, value: runner.counts[frame] ?? 0 }))
   instance.setOption({
     yAxis: { data: rows.map((row) => row.name) },
     series: [{ data: rows.map((row) => row.value) }],
   })
 }
 
-export default function LeagueRace({ year, until, runners }: Props) {
+export default function LeagueRace({ year, frames, runners }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
-  const lastIndex = Math.round(
-    (Date.parse(`${until}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86_400_000
-  )
-  /** Week steps, ending exactly on the last day. */
-  const frames = useMemo(() => {
-    const out: number[] = []
-    for (let index = 6; index < lastIndex; index += 7) out.push(index)
-    out.push(lastIndex)
-    return out
-  }, [lastIndex])
   const [frame, setFrame] = useState(frames.length - 1)
   const [playing, setPlaying] = useState(false)
-  const date = dateAt(year, frames[frame] ?? lastIndex)
-  // The chart loads after the slider can move, so its first draw reads this.
-  const dateRef = useRef(date)
-  dateRef.current = date
+  const [ready, setReady] = useState(false)
+  const date = frames[frame] ?? frames[frames.length - 1]
+  const frameRef = useRef(frame)
+  frameRef.current = frame
   const dateLabel = dayMonthFormat.format(new Date(`${date}T00:00:00Z`))
 
   useEffect(() => {
@@ -74,12 +48,21 @@ export default function LeagueRace({ year, until, runners }: Props) {
     if (!element) return
     let disposed = false
     let cleanup = () => {}
+    setReady(false)
     ;(async () => {
       // As in ObsarChart: keeps ECharts out of the Worker bundle.
       if (import.meta.env.SSR) return
-      const { init } = await import("@/lib/charts/echarts-setup")
+      const { init } = await import("@/lib/charts/echarts-bar")
       if (disposed) return
       const instance = init(element, undefined, { renderer: "canvas" })
+      const resize = () => instance.resize()
+      let observer: ResizeObserver | undefined
+      cleanup = () => {
+        observer?.disconnect()
+        window.removeEventListener("resize", resize)
+        instance.dispose()
+        chartRef.current = null
+      }
       chartRef.current = instance
       // Under reduced motion the race still plays, week by week, but the bars
       // jump to their places instead of sliding there.
@@ -93,7 +76,7 @@ export default function LeagueRace({ year, until, runners }: Props) {
         yAxis: {
           type: "category",
           inverse: true,
-          max: SHOWN - 1,
+          max: LEAGUE_RACE_SIZE - 1,
           animationDuration: motion ? 300 : 0,
           animationDurationUpdate: motion ? 300 : 0,
           axisLine: { show: false },
@@ -119,16 +102,20 @@ export default function LeagueRace({ year, until, runners }: Props) {
           },
         ],
       })
-      element.closest<HTMLElement>("[data-chart]")?.setAttribute("data-ready", "")
-      const observer = new ResizeObserver(() => instance.resize())
-      observer.observe(element)
-      cleanup = () => {
-        observer.disconnect()
-        instance.dispose()
-        chartRef.current = null
+      drawRace(instance, runners, frameRef.current)
+      if (typeof ResizeObserver === "undefined") {
+        window.addEventListener("resize", resize)
+      } else {
+        observer = new ResizeObserver(resize)
+        observer.observe(element)
       }
-      drawRace(instance, runners, dateRef.current)
-    })()
+      setReady(true)
+    })().catch((error: unknown) => {
+      if (disposed) return
+      cleanup()
+      cleanup = () => {}
+      console.error("Could not load the league chart", error)
+    })
     return () => {
       disposed = true
       cleanup()
@@ -136,22 +123,18 @@ export default function LeagueRace({ year, until, runners }: Props) {
   }, [runners])
 
   useEffect(() => {
-    if (chartRef.current) drawRace(chartRef.current, runners, date)
-  }, [runners, date])
+    if (chartRef.current) drawRace(chartRef.current, runners, frame)
+  }, [runners, frame])
 
   useEffect(() => {
-    if (!playing) return
-    const timer = setInterval(() => {
-      setFrame((current) => {
-        if (current >= frames.length - 1) {
-          setPlaying(false)
-          return current
-        }
-        return current + 1
-      })
+    if (!playing || !ready) return
+    const timer = setTimeout(() => {
+      const next = frame + 1
+      setFrame(next)
+      if (next >= frames.length - 1) setPlaying(false)
     }, 500)
-    return () => clearInterval(timer)
-  }, [playing, frames.length])
+    return () => clearTimeout(timer)
+  }, [playing, ready, frame, frames.length])
 
   function play() {
     if (frame >= frames.length - 1) setFrame(0)
@@ -163,6 +146,7 @@ export default function LeagueRace({ year, until, runners }: Props) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button
           type="button"
+          disabled={!ready || frames.length < 2}
           size="lg"
           className="focus-strong min-h-11"
           onClick={() => (playing ? setPlaying(false) : play())}
@@ -173,6 +157,7 @@ export default function LeagueRace({ year, until, runners }: Props) {
           <span className="sr-only">Visa läget</span>
           <input
             type="range"
+            disabled={!ready || frames.length < 2}
             min={0}
             max={frames.length - 1}
             value={frame}
@@ -192,8 +177,13 @@ export default function LeagueRace({ year, until, runners }: Props) {
           {dateLabel}
         </output>
       </div>
-      <div data-chart className="relative h-[26rem] w-full">
+      <div className="relative h-[26rem] w-full">
         <div ref={box} className="absolute inset-0" aria-hidden="true" />
+        {!ready && (
+          <p className="bg-muted type-caption absolute inset-0 grid place-items-center p-6 text-center">
+            Resultaten finns i tabellen nedanför.
+          </p>
+        )}
       </div>
     </div>
   )

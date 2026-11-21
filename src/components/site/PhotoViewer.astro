@@ -21,7 +21,6 @@
     const lightbox = new PhotoSwipeLightbox({
       gallery: "[data-photos]",
       children: "a.photo",
-      pswpModule: () => import("photoswipe"),
       bgOpacity: 1,
       showHideAnimationType: reduceMotion ? "none" : "zoom",
       closeTitle: "Stäng",
@@ -29,9 +28,48 @@
       arrowPrevTitle: "Föregående bild",
       arrowNextTitle: "Nästa bild",
       indexIndicatorSep: " av ",
-      errorMsg: "Bilden gick inte att visa. Öppna den i en egen flik.",
+      errorMsg: "Bilden gick inte att visa.",
       // Room under the photo for its caption.
       paddingFn: (viewport) => (viewport.x < 640 ? { top: 56, bottom: 88, left: 0, right: 0 } : { top: 56, bottom: 96, left: 72, right: 72 }),
+    })
+
+    let latestOpen = 0
+    lightbox.addFilter("clickedIndex", (index, event) => {
+      const gallery = event.currentTarget
+      if (!(gallery instanceof HTMLElement) || index < 0 || event.defaultPrevented) return -1
+      const link = gallery.querySelectorAll<HTMLAnchorElement>("a.photo")[index]
+      if (!link || link.target || link.hasAttribute("download")) return -1
+      const thumbnail = link.querySelector("img")
+      const hasSize = Number(link.dataset.pswpWidth) > 0 && Number(link.dataset.pswpHeight) > 0
+      if (!hasSize && !thumbnail?.naturalWidth) return -1
+
+      // Catch chunk failures before handing the click to PhotoSwipe's loader.
+      event.preventDefault()
+      const request = ++latestOpen
+      const point = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : null
+      void import("photoswipe").then(
+        ({ default: PhotoSwipe }) => {
+          if (request !== latestOpen) return
+          lightbox.options.pswpModule = PhotoSwipe
+          lightbox.loadAndOpen(index, { gallery }, point)
+        },
+        () => {
+          if (request === latestOpen) window.location.assign(link.href)
+        }
+      )
+      return -1
+    })
+
+    lightbox.addFilter("contentErrorElement", (element, content) => {
+      if (!content.data.src) return element
+      const link = document.createElement("a")
+      link.href = content.data.src
+      link.target = "_blank"
+      link.rel = "noopener"
+      link.textContent = "Öppna bilden i en egen flik"
+      element.appendChild(document.createElement("br"))
+      element.appendChild(link)
+      return element
     })
 
     // A photo whose size isn't stored (a larm's) takes it from its thumbnail:
@@ -91,6 +129,9 @@
   }
   .pswp__error-msg {
     font-size: 1rem;
+  }
+  .pswp__error-msg a {
+    text-decoration-line: underline;
   }
   .pswp__caption {
     position: absolute;

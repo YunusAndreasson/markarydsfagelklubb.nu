@@ -30,10 +30,11 @@ import { stockholmYear } from "@/lib/stockholm-time"
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 const kv = obsarStore()
-const [navigation, allTime, names] = await Promise.all([
+const [navigation, allTime, names, app] = await Promise.all([
   loadNavigation(db),
   kv ? store.readAllTime(kv) : null,
   kv ? store.readNames(kv) : null,
+  listPublicSpecies(),
 ])
 const thisYear = stockholmYear(new Date())
 
@@ -47,7 +48,6 @@ const byName = Astro.url.searchParams.get("ordning") === "a-o"
 // Both orders print the same row as the species register: the bird's name,
 // its prefix on the club's list, and its page. A failed read of the app's
 // list costs only the chips and the larm counts.
-const app = await listPublicSpecies()
 const species = buildSpecies(
   Object.entries(names ?? {}).map(([id, one]) => ({ id: Number(id), ...one })),
   app.ok ? app.value : []

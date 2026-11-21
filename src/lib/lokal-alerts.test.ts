@@ -7,8 +7,8 @@ import {
   homeLokalId,
   type LarmPoint,
   type LokalPoint,
-  lokalActivity,
   nearBox,
+  withLokalActivity,
 } from "./lokal-alerts"
 
 /** Hualtet, one of the club's real lokaler. */
@@ -18,6 +18,18 @@ const HUALTET: LokalPoint = { id: 12, latitude: 56.489737, longitude: 13.631756 
 const FAR: LokalPoint = { id: 13, latitude: 56.489737 + 2 / 111.32, longitude: 13.631756 }
 
 const ALL = [HUALTET, FAR]
+
+const lokalActivity = (
+  lokal: LokalPoint,
+  alerts: readonly LarmPoint[],
+  locations: readonly LokalPoint[],
+  now: Date
+) => {
+  const result = withLokalActivity(locations, alerts, now).find((item) => item.id === lokal.id)
+  if (!result) throw new Error("Missing test location")
+  const { alertCount, lastAlertAt, active, recentSpecies } = result
+  return { alertCount, lastAlertAt, active, recentSpecies }
+}
 
 /** Metres north of Hualtet, which keeps the arithmetic obvious. */
 const north = (metres: number, rest: Partial<LarmPoint> = {}): LarmPoint => ({

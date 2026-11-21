@@ -1,8 +1,15 @@
 import { categoryDescription } from "./category-description"
+import { readIdentityRows } from "./identity-rows"
 import { type Cursor, newerThan, olderThan } from "./keyset"
 import type { LokalPointRow } from "./lokal-points"
 import type { MediaFormat, MediaImage } from "./media"
-import { buildPageTree, type MenuEntry, type PageRow, type PageTree } from "./page-tree"
+import {
+  buildPageTree,
+  type MenuEntry,
+  type PageRow,
+  type PageTree,
+  resolvePath,
+} from "./page-tree"
 import { searchFilter } from "./search"
 import { buildSiteMenu } from "./site-menu"
 import { startOfStockholmMonth, stockholmYear } from "./stockholm-time"
@@ -23,30 +30,34 @@ import {
 
 export type PublicPageRow = PageRow & { description: string }
 
-export type SiteNavigation = { tree: PageTree; menu: MenuEntry[] }
+export type SiteNavigation = { available: boolean; tree: PageTree; menu: MenuEntry[] }
 
 const EMPTY_NAVIGATION: SiteNavigation = {
+  available: false,
   tree: { roots: [], byId: new Map(), unreachable: [] },
   menu: [],
 }
 
 /**
- * The page tree and the menu. A failure costs the menu, never the page.
+ * The page tree and menu. Routes that need the tree can distinguish a failed
+ * read from a successful read with no matching page.
  */
 export async function loadNavigation(db: SupabasePublicClient): Promise<SiteNavigation> {
-  const { data, error } = await db
-    .from("pages")
-    .select("id, parent_id, kind, slug, title, link_url, show_in_menu, sort_order, description")
-    .overrideTypes<PublicPageRow[], { merge: false }>()
-  if (error) {
-    console.error(`mafk-web: load navigation failed — ${error.message}`)
-    return EMPTY_NAVIGATION
-  }
+  const data = await readPublicRows("navigation", (after, limit) =>
+    db
+      .from("pages")
+      .select("id, parent_id, kind, slug, title, link_url, show_in_menu, sort_order, description")
+      .gt("id", after)
+      .order("id")
+      .limit(limit)
+      .overrideTypes<PublicPageRow[], { merge: false }>()
+  )
+  if (!data) return EMPTY_NAVIGATION
   const tree = buildPageTree(data)
   if (tree.unreachable.length > 0) {
     console.error(`mafk-web: pages unreachable from the top: ${tree.unreachable.join(", ")}`)
   }
-  return { tree, menu: buildSiteMenu(tree) }
+  return { available: true, tree, menu: buildSiteMenu(tree) }
 }
 
 export type ArticleSummary = {
@@ -82,11 +93,10 @@ function toSummary(row: SummaryRow): ArticleSummary {
  * out of the body when the editor set neither (src/lib/teaser.ts).
  */
 export type ArticleTeaser = ArticleSummary & {
+  updated_at: string
   image: TeaserImage | null
   /** The hand-written excerpt, or the body's opening line. Plain text. */
   standfirst: string
-  /** The opening the home page's lead shows. */
-  opening: LeadOpening
 }
 
 /**
@@ -95,20 +105,23 @@ export type ArticleTeaser = ArticleSummary & {
  * database. If that ever grows, a generated column holding the first `<img>`
  * and paragraph is the way out.
  */
-const TEASER_COLUMNS = `${SUMMARY_COLUMNS}, body_html`
+const TEASER_COLUMNS = `${SUMMARY_COLUMNS}, body_html, updated_at`
 
-function toTeaser({ body_html, ...row }: SummaryRow & { body_html: string }): ArticleTeaser {
+type TeaserRow = SummaryRow & { body_html: string; updated_at: string }
+
+function toTeaser({ body_html, updated_at, ...row }: TeaserRow): ArticleTeaser {
   const summary = toSummary(row)
   return {
     ...summary,
+    updated_at,
     image: pickTeaserImage(summary.cover, body_html),
     standfirst: summary.excerpt || teaserText(body_html, summary.title),
-    opening: leadOpening(body_html, summary.title),
   }
 }
 
 export type ArticlePage = {
   articles: ArticleTeaser[]
+  leadOpening: LeadOpening | null
   /** Cursor for the next, older page, if there is one. */
   older: Cursor | null
   /** Cursor for the previous, newer page, if this isn't the first. */
@@ -128,6 +141,7 @@ export async function listPublishedArticles(
   db: SupabasePublicClient,
   options: {
     limit: number
+    includeLeadOpening?: boolean
     categoryId?: number
     /** Only this calendar year, in Stockholm time. */
     year?: number
@@ -155,34 +169,43 @@ export async function listPublishedArticles(
     .order("published_at", { ascending })
     .order("id", { ascending })
     .limit(limit + 1)
-    .overrideTypes<(SummaryRow & { body_html: string })[], { merge: false }>()
+    .overrideTypes<TeaserRow[], { merge: false }>()
   if (error) {
     console.error(`mafk-web: list articles failed — ${error.message}`)
     return null
   }
 
   const hasMore = data.length > limit
-  const rows = data.slice(0, limit).map(toTeaser)
-  const articles = ascending ? rows.reverse() : rows
+  const rows = data.slice(0, limit)
+  if (ascending) rows.reverse()
+  const lead = options.includeLeadOpening ? rows[0] : undefined
+  const articles = rows.map(toTeaser)
   const first = articles[0]
   const last = articles.at(-1)
   return {
     articles,
+    leadOpening: lead ? leadOpening(lead.body_html, lead.title) : null,
     older: (ascending ? Boolean(after) : hasMore) && last ? cursorOf(last) : null,
     newer: (ascending ? hasMore : Boolean(before)) && first ? cursorOf(first) : null,
   }
 }
 
-/** Every year with articles, newest first, for the archive. Empty on a failed read. */
-export async function listArticleYears(db: SupabasePublicClient, now: Date): Promise<number[]> {
+/** The archive's year range, including gaps, so old WordPress dates keep a landing page. */
+export async function listArticleYears(
+  db: SupabasePublicClient,
+  now: Date
+): Promise<number[] | null> {
   const { data, error } = await db
     .from("articles")
     .select("published_at")
     .order("published_at", { ascending: true })
     .limit(1)
     .maybeSingle()
-  if (error) console.error(`mafk-web: article years failed — ${error.message}`)
-  if (error || !data?.published_at) return []
+  if (error) {
+    console.error(`mafk-web: article years failed — ${error.message}`)
+    return null
+  }
+  if (!data?.published_at) return []
   const newest = stockholmYear(now)
   const oldest = stockholmYear(data.published_at)
   return Array.from({ length: newest - oldest + 1 }, (_, index) => newest - index)
@@ -196,12 +219,13 @@ export async function searchPages(db: SupabasePublicClient, search: string, limi
     .eq("kind", "page")
     .or(searchFilter(search))
     .order("title")
-    .limit(limit)
+    .order("id")
+    .limit(limit + 1)
   if (error) {
     console.error(`mafk-web: search pages failed — ${error.message}`)
     return null
   }
-  return data
+  return { rows: data.slice(0, limit), hasMore: data.length > limit }
 }
 
 /**
@@ -300,17 +324,18 @@ export async function listUpcomingEvents(
 }
 
 /**
- * When the newest event before `before` began, for "Tidigare i programmet" and a
- * month page's way back. Null if none.
+ * When the newest event before `before` began. The programme's archive link
+ * only considers ended events, while month navigation considers all starts.
  */
 export async function latestEventStartBefore(
   db: SupabasePublicClient,
-  before: Date
+  before: Date,
+  { endedOnly = false } = {}
 ): Promise<string | null> {
-  const { data, error } = await db
-    .from("events")
-    .select("starts_at")
-    .lt("starts_at", before.toISOString())
+  const cutoff = before.toISOString()
+  let query = db.from("events").select("starts_at").lt("starts_at", cutoff)
+  if (endedOnly) query = query.or(`ends_at.is.null,ends_at.lt."${cutoff}"`)
+  const { data, error } = await query
     .order("starts_at", { ascending: false })
     .limit(1)
     .maybeSingle()
@@ -384,14 +409,20 @@ export async function listEventsForFeed(
   db: SupabasePublicClient,
   options: { from: Date; limit: number }
 ) {
+  const from = options.from.toISOString()
   const { data, error } = await db
     .from("events")
     .select(`${EVENT_COLUMNS}, updated_at`)
-    .gte("starts_at", options.from.toISOString())
+    .or(`starts_at.gte."${from}",ends_at.gte."${from}"`)
     .order("starts_at")
-    .limit(options.limit)
+    .order("id")
+    .limit(options.limit + 1)
   if (error) {
     console.error(`mafk-web: list events for feed failed — ${error.message}`)
+    return null
+  }
+  if (data.length > options.limit) {
+    console.error("mafk-web: calendar feed exceeded its row limit")
     return null
   }
   return data
@@ -423,63 +454,60 @@ export async function loadPageBody(db: SupabasePublicClient, id: number) {
   return error ? "error" : data
 }
 
-/** Supabase answers at most 1000 rows; the sitemap pages through articles by id. */
-const SITEMAP_BATCH = 1000
+/** Resolve a page and read its body using the same navigation tree. */
+export async function loadPublicPageAtPath(db: SupabasePublicClient, segments: readonly string[]) {
+  const navigation = await loadNavigation(db)
+  if (!navigation.available) return "unavailable" as const
+  const node = resolvePath(navigation.tree, segments)
+  if (!node) return null
+  const page = await loadPageBody(db, node.id)
+  if (!page || page === "error") return page
+  return { navigation, node, page }
+}
 
-/**
- * Everything the sitemap lists from this site's own tables (src/lib/sitemap.ts),
- * with the dates the rows last changed. Null on any failed read: a sitemap
- * missing half the site would be worse than one Google fetches again later.
- */
+async function readPublicRows<Row extends { id: number }>(
+  name: string,
+  read: Parameters<typeof readIdentityRows<Row>>[0]
+): Promise<Row[] | null> {
+  const { data, error } = await readIdentityRows(read)
+  if (error) console.error(`mafk-web: ${name} failed — ${error.message}`)
+  return data
+}
+
+/** The complete public sitemap, or null if any table could not be read. */
 export async function listSitemapContent(db: SupabasePublicClient) {
-  const [pages, events, categories] = await Promise.all([
-    db
-      .from("pages")
-      .select("id, parent_id, kind, slug, title, link_url, show_in_menu, sort_order, updated_at")
-      .overrideTypes<(PageRow & { updated_at: string })[], { merge: false }>(),
-    db.from("events").select("slug, updated_at").order("starts_at").limit(SITEMAP_BATCH),
-    db.from("categories").select("id, slug"),
+  const [pages, events, categories, articles] = await Promise.all([
+    readPublicRows("sitemap pages", (after, limit) =>
+      db
+        .from("pages")
+        .select("id, parent_id, kind, slug, title, link_url, show_in_menu, sort_order, updated_at")
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+        .overrideTypes<(PageRow & { updated_at: string })[], { merge: false }>()
+    ),
+    readPublicRows("sitemap events", (after, limit) =>
+      db.from("events").select("id, slug, updated_at").gt("id", after).order("id").limit(limit)
+    ),
+    readPublicRows("sitemap categories", (after, limit) =>
+      db.from("categories").select("id, slug").gt("id", after).order("id").limit(limit)
+    ),
+    readPublicRows("sitemap articles", (after, limit) =>
+      db
+        .from("articles")
+        .select("id, slug, published_at, updated_at, category_id")
+        .gt("id", after)
+        .order("id")
+        .limit(limit)
+    ),
   ])
-  for (const [name, result] of [
-    ["pages", pages],
-    ["events", events],
-    ["categories", categories],
-  ] as const) {
-    if (result.error) {
-      console.error(`mafk-web: sitemap ${name} failed — ${result.error.message}`)
-      return null
-    }
-  }
-  if (!pages.data || !events.data || !categories.data) return null
-  if (events.data.length === SITEMAP_BATCH) {
-    console.error("mafk-web: sitemap events hit the row cap; the events read needs paging")
-  }
-
-  const articles: {
-    id: number
-    slug: string
-    published_at: string | null
-    updated_at: string
-    category_id: number | null
-  }[] = []
-  for (;;) {
-    const last = articles.at(-1)
-    let query = db.from("articles").select("id, slug, published_at, updated_at, category_id")
-    if (last) query = query.gt("id", last.id)
-    const { data, error } = await query.order("id").limit(SITEMAP_BATCH)
-    if (error) {
-      console.error(`mafk-web: sitemap articles failed — ${error.message}`)
-      return null
-    }
-    articles.push(...data)
-    if (data.length < SITEMAP_BATCH) break
-  }
+  if (!pages || !events || !categories || !articles) return null
 
   return {
-    tree: buildPageTree(pages.data),
-    pageUpdatedAt: new Map(pages.data.map((row) => [row.id, row.updated_at])),
+    tree: buildPageTree(pages),
+    pageUpdatedAt: new Map(pages.map((row) => [row.id, row.updated_at])),
     articles,
-    events: events.data,
-    categories: categories.data,
+    events,
+    categories,
   }
 }

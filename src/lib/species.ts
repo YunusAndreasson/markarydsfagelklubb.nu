@@ -69,19 +69,23 @@ const normal = (text: string) => text.trim().toLocaleLowerCase("sv").replace(/\s
 export function matchApp<T extends { name: string; sci: string }>(
   app: readonly T[]
 ): (taxon: { name: string; sci: string }) => T | undefined {
-  const bySci = new Map(app.map((one) => [normal(one.sci), one]))
-  const byName = new Map(app.map((one) => [normal(one.name), one]))
+  const bySci = new Map<string, T>()
+  const byName = new Map<string, T>()
   // Last, an app name for a form of the species: the app's "Tamduva" is
   // Columba livia domestica, and Artportalen counts its tamduva reports as
   // Columba livia, "klippduva". In the kommun those are all feral pigeons.
-  const byForm = new Map(
-    app.flatMap((one) => {
-      const words = normal(one.sci).split(" ")
-      return words.length > 2 ? [[words.slice(0, 2).join(" "), one] as const] : []
-    })
-  )
-  return (taxon) =>
-    bySci.get(normal(taxon.sci)) ?? byName.get(normal(taxon.name)) ?? byForm.get(normal(taxon.sci))
+  const byForm = new Map<string, T>()
+  for (const one of app) {
+    const sci = normal(one.sci)
+    const words = sci.split(" ")
+    if (sci) bySci.set(sci, one)
+    byName.set(normal(one.name), one)
+    if (words.length > 2) byForm.set(words.slice(0, 2).join(" "), one)
+  }
+  return (taxon) => {
+    const sci = normal(taxon.sci)
+    return bySci.get(sci) ?? byName.get(normal(taxon.name)) ?? byForm.get(sci)
+  }
 }
 
 export function buildSpecies(taxa: readonly TaxonName[], app: readonly AppSpecies[]): SpeciesRef[] {
@@ -91,8 +95,10 @@ export function buildSpecies(taxa: readonly TaxonName[], app: readonly AppSpecie
   const out: Omit<SpeciesRef, "slug" | "altSlug">[] = []
   const artportalenName = new Map<number, string>()
   for (const taxon of taxa.toSorted((a, b) => a.id - b.id)) {
-    const own = match(taxon)
-    if (own && matched.has(own.id)) continue
+    const candidate = match(taxon)
+    // Give shared app data to one page. Other taxa still have their own reports
+    // and need a page for links from the observation lists.
+    const own = candidate && !matched.has(candidate.id) ? candidate : undefined
     if (own) matched.add(own.id)
     artportalenName.set(taxon.id, taxon.name)
     out.push({
@@ -125,7 +131,13 @@ export function buildSpecies(taxa: readonly TaxonName[], app: readonly AppSpecie
     const base = slugify(one.name)
     const id = one.taxonId ?? one.appId
     let slug = base !== "" && !RESERVED_TOP_LEVEL_SLUGS.has(base) ? base : `art-${id}`
-    if (taken.has(slug)) slug = `${slug}-${id}`
+    if (taken.has(slug)) {
+      const withId = `${slug}-${id}`
+      slug = withId
+      for (let suffix = 2; taken.has(slug); suffix++) {
+        slug = `${withId}-${suffix}`
+      }
+    }
     taken.add(slug)
     const own = one.taxonId === null ? null : slugify(artportalenName.get(one.taxonId) ?? "")
     return { ...one, slug, altSlug: own && own !== slug && own !== base ? own : null }

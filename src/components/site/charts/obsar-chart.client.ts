@@ -9,12 +9,35 @@ import { propsOf, whenVisible } from "@/lib/when-visible.client"
  */
 export function mountObsarCharts(): void {
   for (const element of document.querySelectorAll<HTMLElement>("[data-obsar-chart]")) {
-    const chart = propsOf<ChartData>(element)
-    if (chart) whenVisible(element, () => void draw(element, chart))
+    const start = async () => {
+      const chart = propsOf<ChartData>(element)
+      if (chart) await draw(element, chart)
+    }
+    const button = element
+      .closest("figure")
+      ?.querySelector<HTMLButtonElement>("[data-obsar-activate]")
+    if (button) {
+      button.hidden = false
+      button.addEventListener("click", async () => {
+        button.disabled = true
+        button.textContent = "Laddar diagram…"
+        try {
+          await start()
+          button.textContent = "Interaktivt diagram aktiverat"
+        } catch (error) {
+          console.error("Could not load interactive chart", error)
+          button.textContent = "Försök ladda diagrammet igen"
+          button.disabled = false
+        }
+      })
+    } else {
+      whenVisible(element, start)
+    }
   }
 }
 
 async function draw(element: HTMLElement, chart: ChartData): Promise<void> {
+  const frame = element.closest<HTMLElement>("[data-chart]")
   // Loaded here, not at the top: ECharts stays out of every page's first load.
   const [{ init }, { buildOption, chartHref }] = await Promise.all([
     import("@/lib/charts/echarts-setup"),
@@ -22,8 +45,9 @@ async function draw(element: HTMLElement, chart: ChartData): Promise<void> {
   ])
   const motion = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const instance = init(element, undefined, { renderer: "canvas" })
-  const isNarrow = () => element.clientWidth < 480
-  let narrow = isNarrow()
+  let width = element.clientWidth
+  let height = element.clientHeight
+  let narrow = width < 480
   instance.setOption(buildOption(chart, motion, narrow))
   // A bird's row or name opens its species page; the table under the figure
   // has the same links for a keyboard and a screen reader. On a touch screen a
@@ -34,13 +58,25 @@ async function draw(element: HTMLElement, chart: ChartData): Promise<void> {
     const href = chartHref(chart, params)
     if (href) window.location.assign(href)
   })
-  element.closest<HTMLElement>("[data-chart]")?.setAttribute("data-ready", "")
+  frame?.setAttribute("data-ready", "")
   // A phone turned sideways crosses the threshold: rebuild, don't just stretch.
-  new ResizeObserver(() => {
-    if (isNarrow() !== narrow) {
-      narrow = isNarrow()
+  const resize = () => {
+    const nextWidth = element.clientWidth
+    const nextHeight = element.clientHeight
+    if (nextWidth === 0 || nextHeight === 0 || (nextWidth === width && nextHeight === height))
+      return
+    width = nextWidth
+    height = nextHeight
+    const nextNarrow = width < 480
+    if (nextNarrow !== narrow) {
+      narrow = nextNarrow
       instance.setOption(buildOption(chart, false, narrow), { notMerge: true })
     }
     instance.resize()
-  }).observe(element)
+  }
+  if (typeof ResizeObserver === "undefined") {
+    window.addEventListener("resize", resize)
+  } else {
+    new ResizeObserver(resize).observe(element)
+  }
 }

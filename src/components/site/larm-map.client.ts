@@ -1,8 +1,6 @@
 import type { LarmPin } from "@/lib/larm-map"
 import { propsOf, whenVisible } from "@/lib/when-visible.client"
 
-import { createSiteMap, loadLeaflet, untabLinks } from "./map-setup"
-
 /**
  * A larm where it was reported, on the larm's own page, or every larm of one
  * bird on its species page (docs/design.md, "Larm på kartan").
@@ -36,13 +34,18 @@ const FYND_RADIUS = 7
 
 export function mountLarmMaps(): void {
   for (const element of document.querySelectorAll<HTMLElement>("[data-larm-map]")) {
-    const props = propsOf<LarmMapProps>(element)
-    if (props) whenVisible(element, () => void draw(element, props))
+    whenVisible(element, async () => {
+      const props = propsOf<LarmMapProps>(element)
+      if (props) await draw(element, props)
+    })
   }
 }
 
 async function draw(element: HTMLElement, { pins, lokal }: LarmMapProps): Promise<void> {
-  const L = await loadLeaflet()
+  const [{ default: L }, { createSiteMap, untabLinks }] = await Promise.all([
+    import("leaflet"),
+    import("./map-setup"),
+  ])
   const { map, outline } = createSiteMap(L, element, { still: true })
 
   // The lokal under the fynd, so it draws first: a hollow ring. Unlabelled,

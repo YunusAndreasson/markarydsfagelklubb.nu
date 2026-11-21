@@ -147,20 +147,33 @@ const DAY_MS = 24 * 60 * 60 * 1000
  * The nearby larm are still on the lokal's page, under a heading that says
  * what they are.
  */
-export function lokalActivity(
-  lokal: LokalPoint,
+export function withLokalActivity<T extends LokalPoint>(
+  lokaler: readonly T[],
   larm: readonly LarmPoint[],
-  lokaler: readonly LokalPoint[],
   now: Date = new Date()
-): LokalActivity {
+): (T & LokalActivity)[] {
+  const groups = new Map<number, LarmPoint[]>()
+  for (const point of larm) {
+    const id = homeLokalId(point, lokaler)
+    if (id === null) continue
+    const group = groups.get(id)
+    if (group) group.push(point)
+    else groups.set(id, [point])
+  }
   const since = now.getTime() - ACTIVE_DAYS * DAY_MS
+  return lokaler.map((lokal) => ({
+    ...lokal,
+    ...summarizeActivity(groups.get(lokal.id) ?? [], since),
+  }))
+}
+
+function summarizeActivity(larm: readonly LarmPoint[], since: number): LokalActivity {
   let alertCount = 0
   let lastAlertAt: string | null = null
   let active = false
   const recent: { name: string; sentAt: string }[] = []
 
   for (const point of larm) {
-    if (homeLokalId(point, lokaler) !== lokal.id) continue
     alertCount++
     if (lastAlertAt === null || point.sent_at > lastAlertAt) lastAlertAt = point.sent_at
     const sent = Date.parse(point.sent_at)

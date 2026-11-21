@@ -29,7 +29,7 @@ const today = startOfStockholmDay(new Date())
 const [navigation, events, latestPast] = await Promise.all([
   loadNavigation(db),
   listUpcomingEvents(db, { limit: UPCOMING_LIMIT, from: today }),
-  latestEventStartBefore(db, today),
+  latestEventStartBefore(db, today, { endedOnly: true }),
 ])
 if (!events) return new Response(null, { status: 500 })
 

@@ -99,8 +99,14 @@ export function weeksBefore(today: number): number {
   return Math.min(53, Math.floor((today - 1) / 7))
 }
 
-const upTo = (data: TaxonYear | undefined, weeks: number) =>
-  (data?.w ?? []).reduce((sum, [week, count]) => (week < weeks ? sum + count : sum), 0)
+function upTo(data: TaxonYear | undefined, weeks: number): number {
+  if (!data) return 0
+  let total = 0
+  for (const [week, count] of data.w) {
+    if (week < weeks) total += count
+  }
+  return total
+}
 
 /** Every taxon's reports before week `weeks`, summed, for each year asked. */
 export function yearTotals(
@@ -123,6 +129,13 @@ export type Unusual = {
   expected: number
 }
 
+function countedYears(window: readonly number[], totals: Map<number, number>) {
+  return window.flatMap((year) => {
+    const total = totals.get(year) ?? 0
+    return total > 0 ? [{ year, total }] : []
+  })
+}
+
 /** How far this year's share of the bird's reports is from its usual share, when it is far. */
 export function unusualNote(
   entry: TaxonEntry,
@@ -132,20 +145,31 @@ export function unusualNote(
   totals: Map<number, number>
 ): Unusual | null {
   const total = totals.get(thisYear) ?? 0
-  if (weeks < 4 || total === 0 || !stillReported(entry, thisYear)) return null
-  const counted = window.filter((year) => (totals.get(year) ?? 0) > 0)
-  if (counted.length < MIN_WINDOW) return null
-  if (counted.filter((year) => upTo(entry.years[year], weeks) > 0).length < UNUSUAL_MIN_YEARS) {
-    return null
-  }
-  const share =
-    counted.reduce(
-      (sum, year) => sum + upTo(entry.years[year], weeks) / (totals.get(year) as number),
-      0
-    ) / counted.length
-  const expected = share * total
+  if (weeks < 4 || total === 0) return null
+  const counted = countedYears(window, totals)
+  return counted.length < MIN_WINDOW ? null : compareReports(entry, counted, thisYear, weeks, total)
+}
+
+function compareReports(
+  entry: TaxonEntry,
+  counted: readonly { year: number; total: number }[],
+  thisYear: number,
+  weeks: number,
+  total: number
+): Unusual | null {
+  if (!stillReported(entry, thisYear)) return null
   const count = upTo(entry.years[thisYear], weeks)
-  if (count === 0 || expected === 0) return null
+  if (count === 0) return null
+  let yearsSeen = 0
+  let shares = 0
+  for (const { year, total } of counted) {
+    const reports = upTo(entry.years[year], weeks)
+    if (reports > 0) yearsSeen++
+    shares += reports / total
+  }
+  if (yearsSeen < UNUSUAL_MIN_YEARS) return null
+  const expected = (shares / counted.length) * total
+  if (expected === 0) return null
   const ratio = count / expected
   const more = ratio >= UNUSUAL_RATIO && count >= UNUSUAL_MIN_REPORTS
   const less = ratio <= 1 / UNUSUAL_RATIO && expected >= UNUSUAL_MIN_REPORTS
@@ -162,9 +186,14 @@ export function unusualBirds(
   today: number
 ): { more: UnusualBird[]; less: UnusualBird[] } {
   const weeks = weeksBefore(today)
+  if (weeks < 4 || window.length < MIN_WINDOW) return { more: [], less: [] }
   const totals = yearTotals(index, [...window, thisYear], weeks)
+  const total = totals.get(thisYear) ?? 0
+  if (total === 0) return { more: [], less: [] }
+  const counted = countedYears(window, totals)
+  if (counted.length < MIN_WINDOW) return { more: [], less: [] }
   const all = Object.entries(index.taxa).flatMap(([id, entry]) => {
-    const note = unusualNote(entry, window, thisYear, weeks, totals)
+    const note = compareReports(entry, counted, thisYear, weeks, total)
     return note ? [{ id: Number(id), name: entry.name, ...note }] : []
   })
   return {

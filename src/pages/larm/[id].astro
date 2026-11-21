@@ -14,7 +14,7 @@ import { ANONYMOUS_OBSERVER } from "@/lib/alert-observer"
 import { alertPhotoSrc, alertPhotoSrcset } from "@/lib/alert-photo"
 import { splitLarm } from "@/lib/front-page"
 import { osmLink, toLarmPins } from "@/lib/larm-map"
-import { listPublicAlerts, loadPublicAlert } from "@/lib/public-alerts"
+import { loadPublicAlertDetail } from "@/lib/public-alerts"
 import { loadNavigation } from "@/lib/public-content"
 import { formatDate, isoDateTime, stockholmYear } from "@/lib/stockholm-time"
 import { takenTransitionNames, transitionName } from "@/lib/view-transition"
@@ -25,20 +25,19 @@ const { db } = Astro.locals
 const id = Astro.params.id ?? ""
 if (!db || !UUID.test(id)) return new Response(null, { status: 404 })
 
-const [navigation, alert] = await Promise.all([loadNavigation(db), loadPublicAlert(id)])
-if (!alert.ok) return new Response(null, { status: 500 })
-if (!alert.value) return new Response(null, { status: 404 })
+const [navigation, detail] = await Promise.all([loadNavigation(db), loadPublicAlertDetail(id, 12)])
+if (!detail.ok) return new Response(null, { status: 500 })
+if (!detail.value) return new Response(null, { status: 404 })
 
-const larm = alert.value
+const { alert: larm, recent } = detail.value
 
 // "Fler larm": the newest three with a photo as prints; with no photos among
 // them, the newest three as rows. It is a pointer onwards, not the log — that
 // is /larm — so photo-less larm newer than the prints aren't listed here, as
 // they are on the home page. Never this larm itself. A failure costs the
 // section.
-const recent = await listPublicAlerts({ limit: 12 })
 const { prints, plain } = splitLarm(
-  (recent.ok ? recent.value.alerts : []).filter((other) => other.id !== larm.id),
+  recent.filter((other) => other.id !== larm.id),
   3
 )
 
@@ -58,8 +57,8 @@ const mapLokal =
     : null
 const hasMap = pins.length > 0 || mapLokal !== null
 const fallback = larm.position
-  ? "Kartan behöver JavaScript. Länken under öppnar platsen i OpenStreetMap."
-  : `Kartan behöver JavaScript. Larmet kom ${where}.`
+  ? "Länken under öppnar platsen i OpenStreetMap."
+  : `Larmet kom ${where}.`
 // Named before the rail's photos ask (lib/view-transition.ts).
 const photoTransition = transitionName(takenTransitionNames(Astro.locals), "larm", larm.id)
 

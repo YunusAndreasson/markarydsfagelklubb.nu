@@ -33,6 +33,9 @@ const allNamed = named.length === species.length
 const arter = `${species.length} arter`
 const when = list ? dayLabel(list.day, now) : ""
 const few = prints.length <= 2
+const printSizes = few
+  ? "(min-width: 48rem) 11rem, min(64vw, 18rem)"
+  : "(min-width: 72rem) 13rem, (min-width: 64rem) calc((100vw - 7rem) / 5), min(64vw, 18rem)"
 ---
 
 {
@@ -58,7 +61,7 @@ const few = prints.length <= 2
           <a href="/larm" class="action-link">Alla larm</a>
         </div>
         {prints.length > 0 && (
-          <LarmRail alerts={prints} layout={few ? "few" : "five"} brief sizes="(min-width: 64rem) 11rem, (min-width: 48rem) 11rem, 64vw" />
+          <LarmRail alerts={prints} layout={few ? "few" : "five"} brief sizes={printSizes} prioritizeFirstPhoto />
         )}
       </div>
     </section>

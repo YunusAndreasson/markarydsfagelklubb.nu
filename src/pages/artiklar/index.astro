@@ -31,5 +31,5 @@ if (!page) return new Response(null, { status: 500 })
 ---
 
 <SiteLayout title="Artiklar" description="Nyheter och exkursionsreferat från Markaryds Fågelklubb." menu={navigation.menu}>
-  <ArticleIndex heading="Artiklar" basePath="/artiklar" categories={categories} currentCategory={null} page={page} years={years} />
+  <ArticleIndex heading="Artiklar" basePath="/artiklar" categories={categories} currentCategory={null} page={page} years={years ?? []} />
 </SiteLayout>

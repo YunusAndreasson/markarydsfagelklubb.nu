@@ -13,6 +13,7 @@ import SiteLayout from "@/layouts/site.astro"
 import { canonicalUrl } from "@/lib/canonical-host"
 import { publicEventKindLabel } from "@/lib/event-kind"
 import {
+  continuingMonths,
   monthTitle as monthLabel,
   monthRange,
   nearestMonths,
@@ -78,8 +79,9 @@ if (month) {
   if (!found) return new Response(null, { status: 500 })
   events = found
   const nearest = nearestMonths(latestBefore, earliestAfter)
-  previous = nearest.previous
-  next = nearest.next
+  const continuing = continuingMonths(found, range)
+  previous = continuing.previous ?? nearest.previous
+  next = continuing.next ?? nearest.next
   menu = navigation.menu
 } else {
   const [navigation, found] = await Promise.all([loadNavigation(db), loadPublishedEvent(db, slug)])

@@ -1,4 +1,4 @@
-import { toStockholmInputValue } from "./stockholm-time"
+import { startOfStockholmDay, stockholmIsoDate } from "./stockholm-time"
 
 /**
  * The program as an iCalendar feed (RFC 5545), served at /kalender.ics so a
@@ -33,6 +33,15 @@ export type CalendarOptions = {
 
 const CALENDAR_NAME = "Markaryds Fågelklubb"
 const PRODUCT_ID = "-//Markaryds Fagelklubb//mafk-web//SV"
+
+/** Keep the entire anniversary day in Stockholm, clamping a leap day to Feb 28. */
+export function calendarFeedStart(now: Date): Date {
+  const anniversary = new Date(`${stockholmIsoDate(now)}T12:00:00Z`)
+  const month = anniversary.getUTCMonth()
+  anniversary.setUTCFullYear(anniversary.getUTCFullYear() - 1)
+  if (anniversary.getUTCMonth() !== month) anniversary.setUTCDate(0)
+  return startOfStockholmDay(anniversary)
+}
 
 /** RFC 5545: "lines of text SHOULD NOT be longer than 75 octets". */
 const MAX_OCTETS = 75
@@ -88,12 +97,12 @@ function utcStamp(value: Date | string): string {
 
 /** "20261003" — the Swedish calendar date an instant falls on. */
 function dateValue(value: Date | string): string {
-  return toStockholmInputValue(value).slice(0, 10).replaceAll("-", "")
+  return stockholmIsoDate(value).replaceAll("-", "")
 }
 
 /** The day after, for an all-day DTEND, which is exclusive. */
 function dayAfter(value: Date | string): string {
-  const day = new Date(`${toStockholmInputValue(value).slice(0, 10)}T00:00:00Z`)
+  const day = new Date(`${stockholmIsoDate(value)}T00:00:00Z`)
   day.setUTCDate(day.getUTCDate() + 1)
   return day.toISOString().slice(0, 10).replaceAll("-", "")
 }

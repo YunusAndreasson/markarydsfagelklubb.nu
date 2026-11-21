@@ -3,7 +3,7 @@ import ArticleList from "@/components/site/ArticleList.astro"
 import EmptyNote from "@/components/site/EmptyNote.astro"
 import PageHeader from "@/components/site/PageHeader.astro"
 import Pager from "@/components/site/Pager.astro"
-import { encodeCursor } from "@/lib/keyset"
+import { decodeCursor, encodeCursor } from "@/lib/keyset"
 import type { ArticlePage } from "@/lib/public-content"
 
 interface Props {
@@ -34,6 +34,8 @@ const {
 const link = (param: "fore" | "efter", cursor: Parameters<typeof encodeCursor>[0]) =>
   `${basePath}?${new URLSearchParams({ [param]: encodeCursor(cursor) })}`
 const tab = (active: boolean) => (active ? "page" : undefined)
+const params = Astro.url.searchParams
+const hasCursor = decodeCursor(params.get("fore")) || decodeCursor(params.get("efter"))
 ---
 
 <div class="page-stack">
@@ -69,7 +71,13 @@ const tab = (active: boolean) => (active ? "page" : undefined)
 
   {
     page.articles.length === 0 ? (
-      <EmptyNote>Här finns inga artiklar ännu.</EmptyNote>
+      hasCursor ? (
+        <EmptyNote>
+          Det finns inga fler artiklar åt det hållet. <a href={basePath} class="link">Till de nyaste artiklarna</a>.
+        </EmptyNote>
+      ) : (
+        <EmptyNote>Här finns inga artiklar ännu.</EmptyNote>
+      )
     ) : (
       <ArticleList articles={page.articles} headingLevel={2} years="changes" />
     )

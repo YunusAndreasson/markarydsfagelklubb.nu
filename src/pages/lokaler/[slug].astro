@@ -16,7 +16,7 @@ import SiteLayout from "@/layouts/site.astro"
 import { toPin } from "@/lib/lokal"
 import { ACTIVE_DAYS } from "@/lib/lokal-alerts"
 import { type MapPoint, splitForLokal } from "@/lib/lokal-points"
-import { REPORT_KM, reportsByLokal } from "@/lib/lokal-reports"
+import { REPORT_KM, reportsAtLokal } from "@/lib/lokal-reports"
 import { obsarStore, store } from "@/lib/obsar-data"
 import { loadPublicLokal } from "@/lib/public-alerts"
 import { listLokalPoints, loadNavigation } from "@/lib/public-content"
@@ -45,7 +45,7 @@ const kv = obsarStore()
 const [navigation, found, recent] = await Promise.all([
   loadNavigation(db),
   loadPublicLokal(slug),
-  kv ? store.readRecent(kv) : null,
+  kv ? store.readRecent(kv).catch(() => null) : null,
 ])
 if (!found.ok) return new Response(null, { status: 500 })
 if (!found.value) return new Response(null, { status: 404 })
@@ -85,7 +85,7 @@ const nearShown = near.slice(0, NEAR_LIMIT)
 
 // Artportalen's last month here: reports within a kilometre that are nearer to
 // this lokal than to any other (lokal-reports.ts). Newest first, a dozen shown.
-const reports = reportsByLokal(recent?.sightings ?? [], directory).get(lokal.id) ?? []
+const reports = reportsAtLokal(recent?.sightings ?? [], lokal, directory)
 const REPORTS_SHOWN = 12
 const reportsShown = reports.slice(0, REPORTS_SHOWN)
 const newestReport = reports[0] ?? null
@@ -125,10 +125,10 @@ const pin = toPin({ ...lokal, alertCount: at.length, lastAlertAt, active, recent
         club's numbered places, else a still in the text track. */}
     {pin && (
       mapPoints.length > 0 ? (
-        <LokalMapFrame pins={[pin]} points={mapPoints} fallback="Kartan behöver JavaScript. Platserna på lokalen står i listan längre ner." class="aspect-square sm:aspect-3/2 lg:aspect-[21/9]" />
+        <LokalMapFrame pins={[pin]} points={mapPoints} fallback="Platserna på lokalen står i listan längre ner." class="aspect-square sm:aspect-3/2 lg:aspect-[21/9]" />
       ) : (
         <div class="spread">
-          <LokalMapFrame pins={[pin]} still fallback="Kartan behöver JavaScript." class="in-text aspect-2/1" />
+          <LokalMapFrame pins={[pin]} still fallback="Platsens läge finns i beskrivningen." class="in-text aspect-2/1" />
         </div>
       )
     )}

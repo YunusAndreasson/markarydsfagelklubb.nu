@@ -2,7 +2,7 @@
 import MarginDate from "@/components/site/MarginDate.astro"
 import Print from "@/components/site/Print.astro"
 import type { ArticleTeaser } from "@/lib/public-content"
-import { dateParts, formatDate, isoDateTime, listYear } from "@/lib/stockholm-time"
+import { dateParts, isoDateTime, listYears } from "@/lib/stockholm-time"
 import { takenTransitionNames, transitionName } from "@/lib/view-transition"
 
 /**
@@ -27,7 +27,7 @@ interface Props {
 const { articles, headingLevel = 2, years = "changes" } = Astro.props
 const Heading = headingLevel === 2 ? "h2" : "h3"
 
-const yearLabel = (index: number) => listYear(articles, index, (one) => one.published_at, years)
+const yearLabels = listYears(articles, (one) => one.published_at, years)
 
 // One set per page, shared by every list on it (lib/view-transition.ts).
 const taken = takenTransitionNames(Astro.locals)
@@ -36,7 +36,7 @@ const taken = takenTransitionNames(Astro.locals)
 <ol class="flex flex-col gap-8">
   {
     articles.map((article, index) => {
-      const year = yearLabel(index)
+      const year = yearLabels[index]
       // Neighbours sharing a photo read as a mistake, so only the first shows it.
       const image = article.image?.src === articles[index - 1]?.image?.src ? null : article.image
       return (
@@ -61,7 +61,7 @@ const taken = takenTransitionNames(Astro.locals)
               href={`/artiklar/${article.slug}`}
               src={image.src}
               srcset={image.srcset}
-              sizes="8rem"
+              sizes="(min-width: 48rem) 8rem, 7rem"
               width={image.width}
               height={image.height}
               transition={transitionName(taken, "artikel", article.id)}

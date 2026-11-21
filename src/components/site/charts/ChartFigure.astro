@@ -14,6 +14,8 @@ interface Props {
   chart: ChartData
   /** Server-drawn SVG; omit for figures whose first paint is the caption alone. */
   fallback?: string
+  /** Keep the server preview until the reader asks for the interactive chart. */
+  interactiveOnRequest?: boolean
   /** Classes that size the box, e.g. "aspect-[4/3] sm:aspect-[16/7]"; or a fixed height. */
   box?: string
   height?: string
@@ -28,7 +30,16 @@ interface Props {
 
 type LegendItem = { label: string; color: string; kind?: "line" | "band"; weight?: number }
 
-const { chart, fallback, box, height, inset = "0", legend, class: className } = Astro.props
+const {
+  chart,
+  fallback,
+  interactiveOnRequest = false,
+  box,
+  height,
+  inset = "0",
+  legend,
+  class: className,
+} = Astro.props
 ---
 
 <figure class:list={["chart-figure flex flex-col gap-3", className]}>
@@ -63,6 +74,13 @@ const { chart, fallback, box, height, inset = "0", legend, class: className } = 
   <figcaption class="text-muted-foreground measure-caption leading-relaxed text-pretty">
     <slot />
   </figcaption>
+  {
+    fallback && interactiveOnRequest && (
+      <button type="button" data-obsar-activate hidden class="link self-start">
+        Aktivera interaktivt diagram
+      </button>
+    )
+  }
 </figure>
 
 <script>

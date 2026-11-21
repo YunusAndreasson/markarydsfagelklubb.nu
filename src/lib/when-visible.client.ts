@@ -7,12 +7,21 @@
  * `*.client.ts` modules run in the browser only. The key-scope tests hold them
  * to the same rule as a `.tsx` island: no larm read path, no key.
  */
-export function whenVisible(element: Element, start: () => void): void {
+export function whenVisible(element: Element, start: () => Promise<void>): void {
+  const run = () => {
+    void start().catch((error: unknown) => {
+      console.error("Could not load interactive content", error)
+    })
+  }
+  if (typeof IntersectionObserver === "undefined") {
+    run()
+    return
+  }
   const observer = new IntersectionObserver(
     (entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         observer.disconnect()
-        start()
+        run()
       }
     },
     // A little ahead of the fold, so the tiles or the chart are on their way

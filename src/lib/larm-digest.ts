@@ -1,6 +1,6 @@
 import type { AlertCursor } from "./alert-keyset"
 import { RARITY_WORTH_SAYING } from "./rarity"
-import { groupByDay } from "./stockholm-time"
+import { groupByDay, stockholmIsoDate } from "./stockholm-time"
 
 /**
  * How /larm stays short on a day like Smålandsrallyt (docs/design.md,
@@ -44,7 +44,12 @@ export function speciesCount(alerts: readonly Larm[]): number {
   return new Set(alerts.filter((a) => a.scientificName !== "").map((a) => a.species)).size
 }
 
-type Page<T> = { alerts: T[]; older: AlertCursor | null; newer: AlertCursor | null }
+type Page<T> = {
+  alerts: T[]
+  older: AlertCursor | null
+  newer: AlertCursor | null
+  nextObservedAt: string | null
+}
 
 const cursorOf = (alert: Larm): AlertCursor => ({ observedAt: alert.observedAt, id: alert.id })
 
@@ -61,15 +66,20 @@ export function pageOfDays<T extends Larm>(
 ) {
   let days = groupByDay(page.alerts, (alert) => alert.observedAt)
   let { older, newer } = page
+  const boundary = paging === "newer" ? days[0] : days.at(-1)
+  const splitDay =
+    boundary &&
+    page.nextObservedAt &&
+    stockholmIsoDate(boundary.day) === stockholmIsoDate(page.nextObservedAt)
 
   if (paging === "newer") {
-    if (newer && days.length > 1) days = days.slice(1)
+    if (splitDay && days.length > 1) days = days.slice(1)
     const wasLong = days.length > maxDays
     if (wasLong) days = days.slice(-maxDays)
     const first = days[0]?.items[0]
     if (newer || wasLong) newer = first ? cursorOf(first) : null
   } else {
-    if (older && days.length > 1) days = days.slice(0, -1)
+    if (splitDay && days.length > 1) days = days.slice(0, -1)
     const wasLong = days.length > maxDays
     if (wasLong) days = days.slice(0, maxDays)
     const last = days.at(-1)?.items.at(-1)

@@ -10,8 +10,8 @@ import { buttonVariants } from "@/components/ui/button"
 import SiteLayout from "@/layouts/site.astro"
 import { DIPPER_PHOTO } from "@/lib/dipper-photo"
 import { loadMembership } from "@/lib/membership"
-import { hrefOf, resolvePath } from "@/lib/page-tree"
-import { loadNavigation, loadPageBody, type PublicPageRow } from "@/lib/public-content"
+import { hrefOf } from "@/lib/page-tree"
+import { loadPublicPageAtPath, type PublicPageRow } from "@/lib/public-content"
 import { cn } from "@/lib/utils"
 
 // Klubben, for someone who might join (docs/design.md, "Klubben"): who the
@@ -24,13 +24,14 @@ import { cn } from "@/lib/utils"
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 
-const [navigation, membership] = await Promise.all([loadNavigation(db), loadMembership(db)])
-const node = resolvePath(navigation.tree, ["om-foreningen"])
-if (!node) return new Response(null, { status: 404 })
-
-const page = await loadPageBody(db, node.id)
-if (page === "error") return new Response(null, { status: 500 })
-if (!page) return new Response(null, { status: 404 })
+const [content, membership] = await Promise.all([
+  loadPublicPageAtPath(db, ["om-foreningen"]),
+  loadMembership(db),
+])
+if (content === "unavailable") return new Response(null, { status: 503 })
+if (content === "error") return new Response(null, { status: 500 })
+if (!content) return new Response(null, { status: 404 })
+const { navigation, node, page } = content
 
 const children = node.children as (typeof node & Pick<PublicPageRow, "description">)[]
 const joinHref =

@@ -19,7 +19,7 @@ import {
   UnderlineIcon,
   Undo2Icon,
 } from "lucide-react"
-import { type ReactNode, useId, useState } from "react"
+import { type ReactNode, useCallback, useId, useRef, useState } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -27,8 +27,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { isAllowedEmbed } from "@/lib/embeds"
 import { COLUMN_SIZES, mediaFallbackUrl, mediaSrcset } from "@/lib/media"
+import { DeferredImageUpload } from "./DeferredImageUpload"
 import { editorExtensions } from "./editor-extensions"
-import { ImageUpload } from "./ImageUpload"
 
 type Props = {
   /** The form field that carries the HTML. */
@@ -95,13 +95,26 @@ export function RichTextEditor({
   label,
 }: Props) {
   const id = useId()
-  const [html, setHtml] = useState(initialHtml)
+  const bodyInput = useRef<HTMLInputElement>(null)
+  const attachBodyInput = useCallback(
+    (input: HTMLInputElement | null) => {
+      bodyInput.current = input
+      if (input) input.value = initialHtml
+    },
+    [initialHtml]
+  )
+  const [sourceHtml, setSourceHtml] = useState(initialHtml)
   const [sourceView, setSourceView] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
   const [linkHref, setLinkHref] = useState("")
   const [embedInput, setEmbedInput] = useState("")
   const [embedTitle, setEmbedTitle] = useState("")
   const [message, setMessage] = useState<string | null>(null)
+
+  // Keep the native form current without rerendering the toolbar on each edit.
+  function updateBody(html: string) {
+    if (bodyInput.current) bodyInput.current.value = html
+  }
 
   const editor = useEditor({
     extensions: editorExtensions,
@@ -114,7 +127,7 @@ export function RichTextEditor({
         role: "textbox",
       },
     },
-    onUpdate: ({ editor: current }) => setHtml(current.getHTML()),
+    onUpdate: ({ editor: current }) => updateBody(current.getHTML()),
   })
 
   const state = useEditorState({
@@ -192,10 +205,12 @@ export function RichTextEditor({
     if (!editor) return
     if (sourceView) {
       // Back to WYSIWYG: the editor keeps only what it understands.
-      editor.commands.setContent(html)
-      setHtml(editor.getHTML())
+      editor.commands.setContent(sourceHtml)
+      updateBody(editor.getHTML())
     } else {
-      setHtml(editor.getHTML())
+      const html = editor.getHTML()
+      setSourceHtml(html)
+      updateBody(html)
     }
     setPanel(null)
     setSourceView(!sourceView)
@@ -203,7 +218,7 @@ export function RichTextEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <input type="hidden" name={name} value={html} />
+      <input ref={attachBodyInput} type="hidden" name={name} />
 
       <div className="rounded-2xl border focus-within:ring-3 focus-within:ring-ring/30">
         <div
@@ -490,12 +505,12 @@ export function RichTextEditor({
 
         {!sourceView && panel === "image" && (
           <div className="border-b p-3">
-            <ImageUpload
+            <DeferredImageUpload
               supabaseUrl={supabaseUrl}
               supabasePublishableKey={supabasePublishableKey}
               onUploaded={(image) => {
                 // After the selection, so an image never replaces selected text.
-                run((c) =>
+                const inserted = run((c) =>
                   c.insertContentAt(editor.state.selection.to, {
                     type: "image",
                     attrs: {
@@ -508,6 +523,7 @@ export function RichTextEditor({
                     },
                   })
                 )
+                if (!inserted) throw new Error("The editor rejected the image")
                 setPanel(null)
               }}
               onCancel={() => setPanel(null)}
@@ -527,9 +543,13 @@ export function RichTextEditor({
           <div className="flex flex-col gap-2 p-3">
             <Textarea
               aria-label={`${label}, HTML`}
-              value={html}
+              value={sourceHtml}
               spellCheck={false}
-              onChange={(event) => setHtml(event.currentTarget.value)}
+              onChange={(event) => {
+                const html = event.currentTarget.value
+                setSourceHtml(html)
+                updateBody(html)
+              }}
               className="min-h-80 font-mono text-sm"
             />
             <p className="text-muted-foreground text-sm">

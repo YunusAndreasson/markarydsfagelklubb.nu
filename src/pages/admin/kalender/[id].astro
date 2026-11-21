@@ -67,7 +67,7 @@ if (Astro.request.method === "POST") {
       result.reason === "duplicate" ? WRITE_MESSAGES.failed : WRITE_MESSAGES[result.reason]
   } else {
     const publishIntent = parsePublishIntent(intent) ?? "save"
-    const parsed = parseEventForm(form)
+    const parsed = parseEventForm(form, event)
     const field = (name: string) => String(form.get(name) ?? "")
     values = {
       title: field("title"),
@@ -90,7 +90,13 @@ if (Astro.request.method === "POST") {
       errors = parsed.errors
     } else {
       const input = parsed.value
-      const publication = resolvePublication(publishIntent, event, input.publish_at, now)
+      const publication = resolvePublication(
+        publishIntent,
+        event,
+        input.publish_at,
+        now,
+        values.publish_at
+      )
       const result = await saveEvent(supabase, id, {
         title: input.title,
         slug: input.slug,
@@ -101,8 +107,8 @@ if (Astro.request.method === "POST") {
         contact_name: input.contact_name,
         contact_phone: input.contact_phone,
         signup_deadline: input.signup_deadline,
-        starts_at: input.starts_at.toISOString(),
-        ends_at: input.ends_at?.toISOString() ?? null,
+        starts_at: input.starts_at,
+        ends_at: input.ends_at,
         all_day: input.all_day,
         ...(input.body_html !== null && { body_html: sanitizeContent(input.body_html) }),
         ...publication,

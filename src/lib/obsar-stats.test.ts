@@ -170,11 +170,10 @@ describe("svg fallbacks", () => {
 })
 
 describe("parseYearParam and byArrivalMonth", () => {
-  it("accepts this year and years with data", () => {
-    expect(parseYearParam(undefined, [1993], 2026)).toBe(2026)
-    expect(parseYearParam("1993", [1993], 2026)).toBe(1993)
-    expect(parseYearParam("1994", [1993], 2026)).toBeNull()
-    expect(parseYearParam("19x3", [1993], 2026)).toBeNull()
+  it("defaults to this year and accepts a four-digit year", () => {
+    expect(parseYearParam(undefined, 2026)).toBe(2026)
+    expect(parseYearParam("1993", 2026)).toBe(1993)
+    expect(parseYearParam("19x3", 2026)).toBeNull()
   })
 
   it("groups arrivals by month", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   MESSAGES,
+  optionalId,
   parseArticleForm,
   parseCategoryForm,
   parseEventForm,
@@ -186,6 +187,13 @@ describe("parseRouteId", () => {
       expect(parseRouteId(bad), String(bad)).toBeNull()
     }
   })
+
+  it("rejects numbers that would round to a different record id", () => {
+    expect(parseRouteId("9007199254740993")).toBeNull()
+    expect(optionalId("9007199254740993")).toBeUndefined()
+    expect(optionalId("9007199254740991")).toBe(Number.MAX_SAFE_INTEGER)
+    expect(optionalId("")).toBeNull()
+  })
 })
 
 describe("parseEventForm", () => {
@@ -215,13 +223,26 @@ describe("parseEventForm", () => {
         contact_name: "",
         contact_phone: "",
         signup_deadline: null,
-        starts_at: new Date("2026-10-03T16:00:00Z"),
+        starts_at: "2026-10-03T16:00:00.000Z",
         ends_at: null,
         all_day: false,
         body_html: "<p>Ta med kikare.</p>",
         publish_at: new Date("2026-09-20T08:00:00Z"),
       },
     })
+  })
+
+  it("preserves the original instants when editing an event across the repeated hour", () => {
+    const current = {
+      starts_at: "2026-10-25T00:50:14.123456Z",
+      ends_at: "2026-10-25T01:10:21.123456Z",
+      all_day: false,
+    }
+    const result = parseEventForm(
+      form({ ...fields, starts_at: "2026-10-25T02:50", ends_at: "2026-10-25T02:10" }),
+      current
+    )
+    expect(result.ok && result.value).toMatchObject(current)
   })
 
   it("falls back to the neutral kind when none was chosen", () => {
@@ -238,8 +259,8 @@ describe("parseEventForm", () => {
     const result = parseEventForm(
       form({ ...fields, all_day: "on", starts_at: "2026-10-03T18:00", ends_at: "2026-10-05T09:00" })
     )
-    expect(result.ok && result.value.starts_at.toISOString()).toBe("2026-10-02T22:00:00.000Z")
-    expect(result.ok && result.value.ends_at?.toISOString()).toBe("2026-10-04T22:00:00.000Z")
+    expect(result.ok && result.value.starts_at).toBe("2026-10-02T22:00:00.000Z")
+    expect(result.ok && result.value.ends_at).toBe("2026-10-04T22:00:00.000Z")
     expect(result.ok && result.value.all_day).toBe(true)
   })
 

@@ -112,12 +112,8 @@ if (Astro.request.method === "POST") {
         saving = {
           ...parsed.value,
           kind: "link",
-          ...resolvePublication(
-            "publish",
-            page,
-            page?.published_at ? new Date(page.published_at) : null,
-            now
-          ),
+          status: "published",
+          published_at: page?.published_at ?? now.toISOString(),
         }
     } else {
       const parsed = parsePageForm(form, { forbiddenParentIds })
@@ -132,7 +128,13 @@ if (Astro.request.method === "POST") {
           show_in_menu: input.show_in_menu,
           description: input.description,
           ...(input.body_html !== null && { body_html: sanitizeContent(input.body_html) }),
-          ...resolvePublication(parsePublishIntent(intent) ?? "save", page, input.publish_at, now),
+          ...resolvePublication(
+            parsePublishIntent(intent) ?? "save",
+            page,
+            input.publish_at,
+            now,
+            values.publish_at
+          ),
         }
       }
     }
