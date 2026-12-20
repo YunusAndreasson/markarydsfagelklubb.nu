@@ -1,6 +1,7 @@
 ---
 import ArticleTile from "@/components/site/ArticleTile.astro"
 import MarginDate from "@/components/site/MarginDate.astro"
+import MoreLink from "@/components/site/MoreLink.astro"
 import { linkPhones } from "@/lib/article-body"
 import { hideEmails } from "@/lib/email-hiding"
 import type { ArticleTeaser } from "@/lib/public-content"
@@ -61,7 +62,7 @@ const when = dateParts(lead.published_at, "page", {
           <img
             src={image.src}
             srcset={image.srcset || undefined}
-            sizes="(min-width: 72rem) 40rem, (min-width: 64rem) 58vw, 100vw"
+            sizes="(min-width: 72rem) 39rem, (min-width: 64rem) calc(58.33vw - 3.21rem), (min-width: 40rem) calc(100vw - 3rem), 100vw"
             width={image.width}
             height={image.height}
             alt=""
@@ -80,13 +81,13 @@ const when = dateParts(lead.published_at, "page", {
         <MarginDate datetime={isoDateTime(lead.published_at)} parts={when} class="md:in-margin" />
       )
     }
-    <div class:list={["flex flex-col gap-4", !image && "in-text md:self-baseline"]}>
+    <div class:list={["flex min-w-0 flex-col gap-4", !image && "in-text md:self-baseline"]}>
       {
         /* The category over the headline, in every shape: "Föreningsaktuellt" is
            wider than the 7rem margin, and Gecko won't hyphenate it there. A hero
            has no margin, so its date shares the line. */
         (image || lead.category) && (
-          <p class:list={["type-label flex flex-wrap items-center gap-x-3", !image && "-mb-2"]}>
+          <p class="type-label -mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             {image && <time datetime={isoDateTime(lead.published_at)}>{when.join(" ")}</time>}
             {lead.category && (
               <a href={`/artiklar/kategori/${lead.category.slug}`} class="crumb">
@@ -112,9 +113,7 @@ const when = dateParts(lead.published_at, "page", {
       }
       {
         opening?.more && (
-          <a href={`/artiklar/${lead.slug}`} class="action-link">
-            Läs hela artikeln
-          </a>
+          <MoreLink href={`/artiklar/${lead.slug}`}>Läs hela artikeln</MoreLink>
         )
       }
     </div>

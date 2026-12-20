@@ -34,9 +34,9 @@ const title = counted ? given : capitalize(given)
 const lines = notes.filter((note): note is string => Boolean(note))
 ---
 
-<li class="mb-3.5 grid break-inside-avoid grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-3">
+<li class="mb-3.5 grid break-inside-avoid grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-2 @sm:gap-x-3">
   <time datetime={datetime} class="type-label">{when}</time>
-  <div class="flex min-w-0 flex-col">
+  <div class="flex min-w-0 flex-col gap-0.5">
     <p class="flex flex-wrap items-baseline gap-x-1.5">
       {counted && <span class="font-semibold tabular-nums">{count}</span>}
       {

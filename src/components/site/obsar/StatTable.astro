@@ -27,7 +27,7 @@ interface Props {
 const { columns, rows, links } = Astro.props
 const cell = (column: Column) => [
   "py-2",
-  column.numeric && "pl-4 text-right tabular-nums",
+  column.numeric && "pl-2 text-right sm:pl-4 tabular-nums",
   column.strong && "font-semibold",
   column.muted && "text-muted-foreground",
 ]
@@ -38,7 +38,7 @@ const cell = (column: Column) => [
     <tr class="type-label border-border border-b">
       {
         columns.map((column) => (
-          <th scope="col" class:list={["py-2", column.numeric && "pl-4 text-right"]}>
+          <th scope="col" class:list={["py-2", column.numeric && "pl-2 text-right sm:pl-4"]}>
             {column.hidden ? <span class="sr-only">{column.label}</span> : column.label}
           </th>
         ))
@@ -48,12 +48,12 @@ const cell = (column: Column) => [
   <tbody>
     {
       rows.map((row, rowIndex) => (
-        <tr class="border-border border-b last:border-0">
+        <tr class="border-border border-b last:border-0 hover:bg-muted focus-within:bg-muted">
           {row.map((value, index) => {
             const column = columns[index] ?? { label: "" }
             const text = typeof value === "number" ? value.toLocaleString("sv-SE") : value
             return column.rowHeader ? (
-              <th scope="row" class:list={[...cell(column), "font-medium"]}>
+              <th scope="row" class:list={[...cell(column), "font-medium wrap-anywhere"]}>
                 {links?.[rowIndex] ? (
                   <a href={links[rowIndex]} class="title-link">
                     {text}

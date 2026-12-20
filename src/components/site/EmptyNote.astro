@@ -14,4 +14,4 @@ interface Props {
 const { wide = false, inline = false } = Astro.props
 ---
 
-<p class:list={["text-muted-foreground measure", !wide && !inline && "at-text"]}><slot /></p>
+<p class:list={["text-muted-foreground measure text-pretty leading-relaxed", !wide && !inline && "at-text"]}><slot /></p>

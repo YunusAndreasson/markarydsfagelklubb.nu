@@ -106,7 +106,7 @@ const link = (param: "fore" | "efter", cursor: Parameters<typeof encodeCursor>[0
 
     {
       failed && (
-        <EmptyNote>Sökningen gick inte att genomföra. Prova med andra ord, eller ladda om sidan om en stund.</EmptyNote>
+        <EmptyNote>Sökningen kunde inte genomföras. Försök igen om en stund.</EmptyNote>
       )
     }
 
@@ -122,7 +122,7 @@ const link = (param: "fore" | "efter", cursor: Parameters<typeof encodeCursor>[0
     {
       query && !firstPage && !failed && found.length === 0 && (
         <EmptyNote>
-          Det finns inga fler träffar åt det hållet.{" "}
+          Det finns inga fler sökträffar här.{" "}
           <a href={`/sok?${new URLSearchParams({ q: query })}`} class="link">Till de första träffarna</a>.
         </EmptyNote>
       )

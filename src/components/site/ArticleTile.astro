@@ -60,7 +60,7 @@ const year = yearUnlessThis(article.published_at, new Date())
         width={article.image.width}
         height={article.image.height}
         transition={transition}
-        class={compact ? "max-md:col-start-2 max-md:row-start-1 max-md:w-28 max-md:self-start" : undefined}
+        class={compact ? "max-md:col-start-2 max-md:row-start-1 max-md:w-[min(28vw,7rem)] max-md:self-start" : undefined}
       />
     )
   }

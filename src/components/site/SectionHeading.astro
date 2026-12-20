@@ -1,4 +1,6 @@
 ---
+import MoreLink from "@/components/site/MoreLink.astro"
+
 /**
  * A section's name and, beside it, the one link to the rest of it — "Alla
  * larm", "Hela programmet" (docs/design.md, "Tidskriften"). The size of the
@@ -37,9 +39,7 @@ const { id, href, link, note, reserveLink = false } = Astro.props
     </div>
     {
       href && link ? (
-        <a href={href} class="action-link">
-          {link}
-        </a>
+        <MoreLink href={href}>{link}</MoreLink>
       ) : (
         /* The link's box with nothing in it, so the heading sits where a link
            beside it would put it: for sections side by side from lg. */

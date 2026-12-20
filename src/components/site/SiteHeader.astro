@@ -67,8 +67,8 @@ const chevron =
       <LanguageLinks variant="line" current={pageLang} />
     </div>
   </div>
-  <div class="mx-auto flex w-full max-w-page items-center justify-between gap-6 px-4 py-3 sm:px-6">
-    <div class="flex items-center gap-3">
+  <div class="mx-auto flex w-full max-w-page items-center justify-between gap-2 px-4 py-3 sm:gap-6 sm:px-6">
+    <div class="flex min-w-0 items-center gap-2 sm:gap-3">
       <a href="/" tabindex="-1" aria-hidden="true" class="shrink-0">
         <img
           src={logo48.src}
@@ -80,10 +80,10 @@ const chevron =
           class="size-11 md:size-12"
         />
       </a>
-      <a href="/" class="font-display text-xl leading-tight font-bold md:text-[1.375rem] lg:whitespace-nowrap">{siteName}</a>
+      <a href="/" class="font-display text-lg min-[22rem]:text-xl leading-tight font-bold md:text-[1.375rem] lg:whitespace-nowrap">{siteName}</a>
     </div>
 
-    <div class="flex items-center gap-2 lg:gap-6 xl:gap-8">
+    <div class="flex items-center shrink-0 gap-2 lg:gap-5 xl:gap-8">
       <nav aria-label="Huvudmeny" class="hidden lg:block">
         <ul class="flex justify-end gap-x-5 xl:gap-x-6">
           {
@@ -169,16 +169,16 @@ const chevron =
 
       <a href={joinPath} class={cn(buttonVariants(), "focus-strong hidden h-11 px-4 text-base md:inline-flex md:mr-2 lg:mr-0")}>Bli medlem</a>
 
-      <a href="/sok" aria-label="Sök" class="focus-strong flex size-11 items-center justify-center rounded-full border lg:hidden">
+      <a href="/sok" aria-label="Sök" class="focus-strong flex size-11 items-center justify-center rounded-full border hover:bg-muted lg:hidden">
         <Search aria-hidden="true" className="size-5" />
       </a>
 
-      <details class="group lg:hidden">
-        <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-full border px-4 font-medium [&::-webkit-details-marker]:hidden">
-          <span class="group-open:hidden">Meny</span>
-          <span class="hidden group-open:inline">Stäng</span>
+      <details data-mobile-menu class="group/menu lg:hidden">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-full border px-3 font-medium group-open/menu:bg-muted sm:px-4 [&::-webkit-details-marker]:hidden">
+          <span class="group-open/menu:hidden">Meny</span>
+          <span class="hidden group-open/menu:inline">Stäng</span>
         </summary>
-        <nav aria-label="Huvudmeny" class="bg-background absolute inset-x-0 top-full z-20 border-b px-4 pt-2 pb-6 sm:px-6">
+        <nav aria-label="Huvudmeny" class="header-panel bg-background absolute inset-x-0 top-full z-20 border-b px-4 pt-2 pb-6 sm:px-6">
           <a href={joinPath} class={cn(buttonVariants(), "focus-strong mt-2 mb-3 flex h-12 w-full text-base md:hidden")}>Bli medlem</a>
           <div class="flex flex-wrap items-center justify-between gap-x-3 border-b md:hidden">
             <LanguageLinks variant="menu" current={pageLang} />
@@ -192,30 +192,44 @@ const chevron =
                 // Klubben below the fold; they stay on /obsar and in the desktop panel.
                 const children = entry.children.filter((child) => child.href !== entry.href && !child.group)
                 return (
-                  <li class="border-b last:border-b-0">
-                    <a href={entry.href} aria-current={current(entry)} class="aria-[current=page]:decoration-primary flex min-h-12 items-center text-lg font-medium underline-offset-[0.5em] aria-[current=page]:underline aria-[current=page]:decoration-2">
+                  <li class="relative border-b last:border-b-0">
+                    <a
+                      href={entry.href}
+                      aria-current={pathname === entry.href ? "page" : undefined}
+                      data-current={current(entry) ? "" : undefined}
+                      class:list={[
+                        "flex min-h-12 items-center text-lg font-medium underline-offset-4 data-current:decoration-primary data-current:underline data-current:decoration-2",
+                        children.length > 0 && "mr-12",
+                      ]}
+                    >
                       {entry.title}
                     </a>
                     {children.length > 0 && (
-                      <ul class="grid pb-3 pl-4 sm:grid-cols-2 sm:gap-x-6">
-                        {children.map((child) => (
-                          <li>
-                            <a
-                              href={child.href}
-                              aria-current={isCurrentChild(child, entry, pathname) ? "page" : undefined}
-                              class="nav-link gap-1"
-                            >
-                              {child.title}
-                              {child.external && (
-                                <>
-                                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                                  <span class="sr-only">(annan webbplats)</span>
-                                </>
-                              )}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
+                      <details open={isCurrentEntry(entry, pathname)} class="group/section">
+                        <summary class="absolute top-0 right-0 flex size-12 cursor-pointer list-none items-center justify-center rounded-full hover:bg-muted [&::-webkit-details-marker]:hidden">
+                          <span class="sr-only">Undersidor för {entry.title}</span>
+                          <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open/section:rotate-180 motion-reduce:transition-none" />
+                        </summary>
+                        <ul class="mb-3 grid border-l-2 border-border pl-4 sm:grid-cols-2 sm:gap-x-6">
+                          {children.map((child) => (
+                            <li>
+                              <a
+                                href={child.href}
+                                aria-current={isCurrentChild(child, entry, pathname) ? "page" : undefined}
+                                class="nav-link gap-1 focus-visible:-outline-offset-2"
+                              >
+                                {child.title}
+                                {child.external && (
+                                  <>
+                                    <ArrowUpRight aria-hidden="true" className="size-4" />
+                                    <span class="sr-only">(annan webbplats)</span>
+                                  </>
+                                )}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
                     )}
                   </li>
                 )
@@ -227,6 +241,25 @@ const chevron =
     </div>
   </div>
 </header>
+
+<style>
+  header :global(.header-panel) {
+    /* The positioned header supplies 100%, including a wrapped club name. */
+    max-block-size: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    @media (width < 64rem) {
+      padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
+    }
+    box-shadow: 0 12px 20px -12px rgb(0 0 0 / 22%);
+  }
+
+  /* Only the nested lists animate. The outer panel floats below the bar. */
+  [data-mobile-menu]::details-content {
+    overflow: visible;
+    transition: none;
+  }
+</style>
 
 <script>
   /**
@@ -244,7 +277,7 @@ const chevron =
     const isOpen = (toggle: HTMLButtonElement) => toggle.getAttribute("aria-expanded") === "true"
     // The phone menu, a <details>: it closes when the panels do, so it doesn't
     // come back open over a page restored from the back/forward cache.
-    const menu = header.querySelector<HTMLDetailsElement>("details")
+    const menu = header.querySelector<HTMLDetailsElement>("[data-mobile-menu]")
 
     const setOpen = (toggle: HTMLButtonElement, open: boolean) => {
       toggle.setAttribute("aria-expanded", String(open))
@@ -257,6 +290,8 @@ const chevron =
       }
       if (menu?.open) menu.open = false
     }
+    // A zoom or rotation can switch navigation while a panel is open.
+    window.matchMedia("(min-width: 64rem)").addEventListener("change", closeAll)
     const open = (toggle: HTMLButtonElement) => {
       closeAll()
       setOpen(toggle, true)

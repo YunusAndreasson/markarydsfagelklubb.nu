@@ -60,7 +60,7 @@ const taken = takenTransitionNames(Astro.locals)
         compact={index > 0}
         sizes={
           index > 0
-            ? "(min-width: 72rem) 21rem, (min-width: 48rem) 30vw, 7rem"
+            ? "(min-width: 72rem) 21rem, (min-width: 48rem) 30vw, min(28vw, 7rem)"
             : "(min-width: 72rem) 21rem, (min-width: 48rem) 30vw, 100vw"
         }
         transition={besideLead && index === 0 ? firstTransition : transitionName(taken, "artikel", article.id)}

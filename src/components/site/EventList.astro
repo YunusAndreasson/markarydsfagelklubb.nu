@@ -40,7 +40,7 @@ const Heading = headingLevel === 2 ? "h2" : "h3"
 const now = new Date()
 ---
 
-<ol class="flex flex-col gap-7">
+<ol class="dated-list">
   {
     events.map((event) => {
       const kind = publicEventKindLabel(event.kind)
@@ -67,14 +67,14 @@ const now = new Date()
               </a>
             </Heading>
             {(kind || event.place) && (
-              <p class="type-label flex flex-wrap gap-x-3">
+              <p class="type-label flex flex-wrap gap-x-3 gap-y-1">
                 {kind && <span>{kind}</span>}
                 {event.place && <span>{event.place}</span>}
               </p>
             )}
             {summary && <p class="text-muted-foreground line-clamp-2 leading-relaxed">{summary}</p>}
             {deadline && (
-              <p class="text-foreground leading-relaxed font-medium">
+              <p class="text-foreground mt-1 border-l-2 border-primary pl-3 leading-relaxed font-medium">
                 Anmälan senast {formatDate(deadlineInstant(deadline), "dayMonth")}
               </p>
             )}

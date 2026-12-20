@@ -29,14 +29,14 @@ const groups = [
     <p class="in-margin type-item">{entry.title}</p>
     <div class="in-text flex flex-col gap-4">
       {entry.description && <p class="text-muted-foreground">{entry.description}</p>}
-      <ul class="grid grid-cols-2 gap-x-8">
+      <ul class="grid grid-cols-2 gap-x-8 gap-y-1">
         {
           main.map((child) => (
             <li>
               <a
                 href={child.href}
                 aria-current={isCurrentChild(child, entry, pathname) ? "page" : undefined}
-                class="group/link flex min-h-11 flex-col justify-center py-1.5"
+                class="group/link flex min-h-11 flex-col justify-center gap-0.5 py-1.5"
               >
                 <span class="decoration-primary w-fit font-medium underline-offset-4 group-hover/link:underline group-aria-[current=page]/link:underline group-aria-[current=page]/link:decoration-2">
                   {child.title}
@@ -50,7 +50,7 @@ const groups = [
     </div>
     {
       groups.length > 0 && (
-        <div class="in-aside flex flex-col gap-5">
+        <div class="in-aside flex flex-col gap-5 border-l pl-5">
           {groups.map((group) => (
             <section aria-label={group.title} class="flex flex-col gap-1">
               <h2 class="type-label">{group.title}</h2>

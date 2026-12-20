@@ -33,7 +33,7 @@ const yearLabels = listYears(articles, (one) => one.published_at, years)
 const taken = takenTransitionNames(Astro.locals)
 ---
 
-<ol class="flex flex-col gap-8">
+<ol class="dated-list">
   {
     articles.map((article, index) => {
       const year = yearLabels[index]
@@ -61,11 +61,11 @@ const taken = takenTransitionNames(Astro.locals)
               href={`/artiklar/${article.slug}`}
               src={image.src}
               srcset={image.srcset}
-              sizes="(min-width: 48rem) 8rem, 7rem"
+              sizes="(min-width: 48rem) 8rem, min(28vw, 7rem)"
               width={image.width}
               height={image.height}
               transition={transitionName(taken, "artikel", article.id)}
-              class="col-start-2 row-span-2 row-start-1 w-28 self-start md:col-start-3 md:row-span-1 md:w-38 md:pl-6 lg:in-aside lg:w-32 lg:pl-0"
+              class="col-start-2 row-span-2 row-start-1 w-[min(28vw,7rem)] self-start md:col-start-3 md:row-span-1 md:w-38 md:pl-6 lg:in-aside lg:w-32 lg:pl-0"
             />
           )}
         </li>

@@ -29,8 +29,8 @@ const { value, autoFocus = false, class: className } = Astro.props
         autoFocus={autoFocus}
         enterKeyHint="search"
         aria-label="Sök bland artiklar, sidor och fågellokaler"
-        placeholder="En art, en plats, ett år …"
-        className="focus-strong h-12 border-[var(--field-edge)] pl-11 text-lg md:text-lg"
+        placeholder="Art, plats eller år"
+        className="focus-strong h-12 border-[var(--field-edge)] pl-11 text-base md:text-lg"
       />
     </div>
     <button type="submit" class={buttonVariants({ className: "focus-strong h-12 px-5 text-base" })}>Sök</button>

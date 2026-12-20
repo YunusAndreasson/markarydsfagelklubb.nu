@@ -155,6 +155,11 @@
 
 html[data-public] {
   --action: var(--primary);
+  --muted-foreground: #4e5c56;
+  --border: #d6dfda;
+  --caption-leading: 1.5;
+  --section-size: clamp(1.5625rem, 1.45rem + 0.5vw, 1.75rem);
+  scroll-padding-block: 1rem;
   --action-hover: #106b38;
   --field-edge: #798680;
   --plot: #14302a;
@@ -176,7 +181,7 @@ html[data-public] {
     --secondary: #232724;
     --secondary-foreground: var(--foreground);
     --muted: #202622;
-    --muted-foreground: #a3afa8;
+    --muted-foreground: #acb9b1;
     --gran: #102820;
     --accent: var(--muted);
     --accent-foreground: var(--foreground);
@@ -192,7 +197,7 @@ html[data-public] {
     --rarity-4-foreground: #bccdd9;
     --rarity-5: var(--muted);
     --rarity-5-foreground: var(--muted-foreground);
-    --border: #2a322d;
+    --border: #323c36;
     --input: #303a34;
     --field-edge: #65756c;
     --ring: #56ce88;
@@ -236,6 +241,20 @@ html[data-public] .bg-primary.text-primary-foreground {
   }
 }
 
+/* Let compound names wrap even when a grid or a flex row sizes to its text. */
+html[data-public] :where(h1, h2, h3, h4, .type-item, .type-latin, .nav-link) {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+html[data-public] :where(a, summary) {
+  transition: color 140ms ease-out, background-color 140ms ease-out;
+  &:active {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+  }
+}
+
 /* Motion (docs/design.md, "Lupen"): only what answers the reader. Moving between
    pages crossfades under a header that holds still, and a photo tapped in a list
    moves to where it sits on its own page (lib/view-transition.ts names both
@@ -251,7 +270,7 @@ html[data-public] .bg-primary.text-primary-foreground {
     animation-duration: 180ms;
   }
   ::view-transition-group(*.photo) {
-    animation-duration: 320ms;
+    animation-duration: 280ms;
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
   /* A list crops to 3:2 and the page shows the whole photo: fill the moving box
@@ -269,8 +288,8 @@ html[data-public] .bg-primary.text-primary-foreground {
     block-size: 0;
     overflow-y: clip;
     transition:
-      block-size 200ms ease-out,
-      content-visibility 200ms allow-discrete;
+      block-size 180ms ease-out,
+      content-visibility 180ms allow-discrete;
   }
   details[open]::details-content {
     block-size: auto;
@@ -302,8 +321,8 @@ html[data-public] .bg-primary.text-primary-foreground {
 @utility type-display {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: clamp(2.5rem, 1.75rem + 3.2vw, 3.75rem);
-  line-height: 1.04;
+  font-size: clamp(2.125rem, 1.68rem + 2.8vw, 3.5rem);
+  line-height: 1.07;
   letter-spacing: -0.012em;
   font-weight: 700;
   text-wrap: balance;
@@ -311,7 +330,7 @@ html[data-public] .bg-primary.text-primary-foreground {
 @utility type-title {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: clamp(2.25rem, 1.8rem + 1.8vw, 3rem);
+  font-size: clamp(2rem, 1.65rem + 1.9vw, 3rem);
   line-height: 1.08;
   letter-spacing: -0.008em;
   font-weight: 700;
@@ -323,7 +342,7 @@ html[data-public] .bg-primary.text-primary-foreground {
 @utility type-section {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 1.75rem;
+  font-size: var(--section-size, 1.75rem);
   line-height: 1.15;
   font-weight: 700;
   text-wrap: pretty;
@@ -341,7 +360,7 @@ html[data-public] .bg-primary.text-primary-foreground {
   text-wrap: balance;
 }
 @utility type-ingress {
-  font-size: 1.1875rem;
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -375,7 +394,7 @@ html[data-public] .bg-primary.text-primary-foreground {
    finding (docs/design.md, "Obsar och statistik"). */
 @utility type-caption {
   font-size: 0.875rem;
-  line-height: 1.45;
+  line-height: var(--caption-leading, 1.45);
   font-weight: 400;
   color: var(--muted-foreground);
   text-wrap: pretty;
@@ -436,7 +455,7 @@ html[data-public] .bg-primary.text-primary-foreground {
   background-color: var(--gran);
   color: #fff;
   --foreground: #fff;
-  --muted-foreground: #b7cbc3;
+  --muted-foreground: #c1d3cb;
   --primary: var(--reflex);
   --ring: var(--reflex);
   --border: rgb(255 255 255 / 0.2);
@@ -452,7 +471,7 @@ html[data-public] .bg-primary.text-primary-foreground {
   margin-block: -0.75rem;
   align-items: center;
   text-underline-offset: 4px;
-  &:hover {
+  &:is(:hover, :focus-visible) {
     color: var(--foreground);
     text-decoration-line: underline;
   }
@@ -480,7 +499,7 @@ html[data-public] .bg-primary.text-primary-foreground {
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  &:hover {
+  &:is(:hover, :focus-visible) {
     text-decoration-thickness: 2px;
   }
 }
@@ -497,7 +516,7 @@ html[data-public] .bg-primary.text-primary-foreground {
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  &:hover {
+  &:is(:hover, :focus-visible) {
     text-decoration-thickness: 2px;
   }
 }
@@ -506,7 +525,7 @@ html[data-public] .bg-primary.text-primary-foreground {
 @utility title-link {
   text-decoration-color: var(--primary);
   text-underline-offset: 4px;
-  &:hover {
+  &:is(:hover, :focus-visible) {
     text-decoration-line: underline;
   }
 }
@@ -518,7 +537,7 @@ html[data-public] .bg-primary.text-primary-foreground {
   align-items: center;
   color: var(--muted-foreground);
   text-underline-offset: 0.5em;
-  &:hover {
+  &:is(:hover, :focus-visible) {
     color: var(--foreground);
     text-decoration-line: underline;
   }
@@ -527,6 +546,30 @@ html[data-public] .bg-primary.text-primary-foreground {
     text-decoration-line: underline;
     text-decoration-color: var(--primary);
     text-decoration-thickness: 2px;
+  }
+}
+
+/* A photograph and its title lead to the same place. Keep one tab stop. */
+@utility photo-rail {
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 55%, transparent) transparent;
+  & > li:has(a[aria-hidden]:hover, .title-link:focus-visible) .title-link {
+    text-decoration-line: underline;
+  }
+}
+
+@utility dated-list {
+  display: flex;
+  flex-direction: column;
+  --row-space: clamp(1rem, 0.75rem + 1vw, 1.375rem);
+  & > li + li {
+    margin-block-start: var(--row-space);
+    padding-block-start: var(--row-space);
+    border-block-start: 1px solid var(--border);
+  }
+  & > li:has(.title-link:focus-visible, .title-link:hover) time {
+    color: var(--foreground);
   }
 }
 
@@ -621,18 +664,14 @@ html[data-public] .bg-primary.text-primary-foreground {
   }
 }
 /* A page's sections, one rhythm on every page (docs/design.md, "Linjalen"):
-   3rem between sections, 4.5rem from md, and less under the page's header
+   3rem to 4.5rem between sections, and less under the page's header
    (`PageHeader`, which marks itself), since a title belongs to what follows
    it. Margins rather than `gap`, so the header can say how close it sits. */
 @utility page-stack {
   display: flex;
   flex-direction: column;
-  --section-gap: 3rem;
-  --header-gap: 2rem;
-  @media (width >= 48rem) {
-    --section-gap: 4.5rem;
-    --header-gap: 2.5rem;
-  }
+  --section-gap: clamp(3rem, 2.25rem + 3vw, 4.5rem);
+  --header-gap: clamp(1.75rem, 1.375rem + 1.5vw, 2.5rem);
   & > * + * {
     margin-block-start: var(--section-gap);
   }

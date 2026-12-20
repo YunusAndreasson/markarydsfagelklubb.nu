@@ -20,7 +20,7 @@ const { id, label, columns = 1 } = Astro.props
 ---
 
 <section aria-labelledby={id} class="flex flex-col gap-3">
-  <h3 id={id} class="type-meta">{label}</h3>
+  <h3 id={id} class="type-meta border-b pb-2">{label}</h3>
   <Register columns={columns}>
     <slot />
   </Register>

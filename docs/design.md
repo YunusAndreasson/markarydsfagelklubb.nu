@@ -12,6 +12,23 @@ The design plan for mafk-web's public pages, written in step 3 with the
 `frontend-design` process: plan, review against the brief, build, critique.
 The admin area uses shadcn defaults and isn't covered here.
 
+## Public site refinement (2026-12-20)
+
+- Keep the field notebook grid and photo proportions. The display, title,
+  section heading, ingress and section spacing now scale smoothly with viewport
+  width. Public colour overrides keep the editor's theme independent.
+- Use `MoreLink` for the way from a section to its full list or from the lead
+  to its article. Keep ordinary links in prose and separate controls for folds.
+  Article and programme rows share `dated-list` spacing and a rule between rows.
+- Below 64rem each section name links directly to the section. A separate
+  native disclosure opens its children. The current section starts expanded,
+  other sections start collapsed, and visitors can open several. The menu
+  scrolls within the space below the header. Switching navigation layouts closes
+  the open panel.
+- The alert rail scrolls independently on narrow screens. Its photo and title
+  share hover feedback and the title remains the keyboard target. Keep the
+  scrolling list usable without script and respect reduced motion.
+
 ## Brief
 
 - **Subject:** Markaryds Fågelklubb, the bird club of Markaryds kommun in

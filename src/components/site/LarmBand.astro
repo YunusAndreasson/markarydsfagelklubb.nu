@@ -1,5 +1,6 @@
 ---
 import LarmRail from "@/components/site/LarmRail.astro"
+import MoreLink from "@/components/site/MoreLink.astro"
 import type { PublicAlert } from "@/lib/alert-dto"
 import { type DayList, namedSpecies } from "@/lib/front-page"
 import { dayLabel } from "@/lib/stockholm-time"
@@ -41,8 +42,8 @@ const printSizes = few
 {
   list && (
     <section aria-labelledby="larmbandet" class="surface-gran">
-      <div class:list={["mx-auto flex w-full max-w-page flex-col gap-5 px-4 py-6 sm:px-6 md:py-8", few && "md:flex-row md:items-start md:justify-between md:gap-10"]}>
-        <div class:list={["flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1", few && prints.length > 0 && "md:flex-col md:justify-start"]}>
+      <div class:list={["mx-auto flex w-full max-w-page flex-col gap-3 px-4 py-5 sm:px-6 md:gap-5 md:py-7", few && "md:flex-row md:items-start md:justify-between md:gap-10"]}>
+        <div class:list={["flex flex-wrap items-baseline justify-between gap-x-5 gap-y-0", few && prints.length > 0 && "md:flex-col md:justify-start"]}>
           <h2 id="larmbandet" class="type-section">
             {/* One shape for every day, so the band reads the same today as in a
                 quiet week: "Larmat i dag: …", "Senast larmat i går: …". */}
@@ -58,7 +59,7 @@ const printSizes = few
               </>
             ))}.
           </h2>
-          <a href="/larm" class="action-link">Alla larm</a>
+          <MoreLink href="/larm">Alla larm</MoreLink>
         </div>
         {prints.length > 0 && (
           <LarmRail alerts={prints} layout={few ? "few" : "five"} brief sizes={printSizes} prioritizeFirstPhoto />

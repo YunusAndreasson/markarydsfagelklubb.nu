@@ -42,7 +42,7 @@ const {
 } = Astro.props
 ---
 
-<figure class:list={["chart-figure flex flex-col gap-3", className]}>
+<figure class:list={["chart-figure flex min-w-0 flex-col gap-3", className]}>
   {
     legend && legend.length > 0 && (
       <ul class="type-label flex flex-wrap gap-x-5 gap-y-1" aria-hidden="true">
@@ -71,7 +71,7 @@ const {
     {/* Filled by obsar-chart.client.ts when it nears the screen. */}
     <div data-obsar-chart data-props={JSON.stringify(chart)} class="absolute inset-0" aria-hidden="true"></div>
   </div>
-  <figcaption class="text-muted-foreground measure-caption leading-relaxed text-pretty">
+  <figcaption class="text-muted-foreground measure-caption leading-relaxed text-pretty tabular-nums">
     <slot />
   </figcaption>
   {
