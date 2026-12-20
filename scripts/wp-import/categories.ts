@@ -91,9 +91,7 @@ export const CATEGORY_FIXES: Readonly<Record<number, string>> = {
 }
 
 export type CategoryPick =
-  | { kind: "category"; slug: string }
-  | { kind: "none" }
-  | { kind: "unmapped"; wpSlugs: string[] }
+  { kind: "category"; slug: string } | { kind: "none" } | { kind: "unmapped"; wpSlugs: string[] }
 
 /**
  * The one site category for a post's WordPress categories. An unknown

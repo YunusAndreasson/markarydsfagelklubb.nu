@@ -42,8 +42,7 @@ export const YEARS_PER_NIGHT = 8
 const EMPTY_META: Meta = { cursor: null, lastFast: null, lastNightly: null, lastError: null }
 
 export type JobResult =
-  | { ok: true; calls: number; note?: string }
-  | { ok: false; calls: number; error: string }
+  { ok: true; calls: number; note?: string } | { ok: false; calls: number; error: string }
 
 function today(now: Date): string {
   return toStockholmInputValue(now).slice(0, 10)

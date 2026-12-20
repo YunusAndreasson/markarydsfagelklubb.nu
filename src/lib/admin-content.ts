@@ -20,8 +20,7 @@ export type CategoryRow = Tables["categories"]["Row"]
 export type MediaRow = Tables["media"]["Row"]
 
 export type WriteResult<T = null> =
-  | { ok: true; value: T }
-  | { ok: false; reason: "duplicate" | "in_use" | "failed" }
+  { ok: true; value: T } | { ok: false; reason: "duplicate" | "in_use" | "failed" }
 
 const UNIQUE_VIOLATION = "23505"
 const FOREIGN_KEY_VIOLATION = "23503"

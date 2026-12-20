@@ -104,8 +104,7 @@ export type ArtportalenEnv = {
 }
 
 export type ArtportalenEnvResult =
-  | { ok: true; env: ArtportalenEnv }
-  | { ok: false; problems: string[] }
+  { ok: true; env: ArtportalenEnv } | { ok: false; problems: string[] }
 
 /** Parsed apart from the rest, so a missing key stops the statistics jobs and nothing else. */
 export function parseArtportalenEnv(source: Record<string, unknown>): ArtportalenEnvResult {

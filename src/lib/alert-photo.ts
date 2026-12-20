@@ -27,9 +27,7 @@ const VARIANTS = {
 export type PhotoVariant = keyof typeof VARIANTS
 
 export type PhotoRequest =
-  | { kind: "original" }
-  | { kind: "variant"; transform: PhotoTransform }
-  | { kind: "unknown" }
+  { kind: "original" } | { kind: "variant"; transform: PhotoTransform } | { kind: "unknown" }
 
 /**
  * `?v=` on the photo route. Matched as an exact key, never parsed as a number
