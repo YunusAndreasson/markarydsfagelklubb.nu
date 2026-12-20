@@ -1,0 +1,27 @@
+---
+import { ChevronDown, Contrast, Moon, Sun } from "lucide-react"
+---
+
+<label class="appearance text-muted-foreground hover:text-foreground relative items-center gap-1.5 font-medium md:text-sm">
+  <Contrast aria-hidden="true" className="size-4" data-icon="system" />
+  <Sun aria-hidden="true" className="size-4" data-icon="light" />
+  <Moon aria-hidden="true" className="size-4" data-icon="dark" />
+  <select data-appearance aria-label="Utseende" class="focus-strong h-11 cursor-pointer appearance-none bg-transparent pl-6 pr-5 -ml-6 md:h-8">
+    <option value="system">System</option>
+    <option value="light">Ljust</option>
+    <option value="dark">Mörkt</option>
+  </select>
+  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-0 size-3.5" />
+</label>
+
+<style>
+  .appearance, [data-icon] { display: none; }
+  :global(html[data-appearance]) .appearance { display: inline-flex; }
+  :global(html[data-appearance="system"]) [data-icon="system"],
+  :global(html[data-appearance="light"]) [data-icon="light"],
+  :global(html[data-appearance="dark"]) [data-icon="dark"] {
+    display: block;
+    pointer-events: none;
+  }
+  option { color: var(--foreground); background: var(--popover); }
+</style>

@@ -8,12 +8,14 @@ import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal
 import appleTouchIcon from "@/assets/apple-touch-icon.png"
 import icon from "@/assets/icon-64.png"
 import { APP_STORE_ID } from "@/lib/app-stores"
+import appearance from "@/lib/appearance.js?raw"
 import { canonicalUrl as canonicalOf, SITE_ORIGIN } from "@/lib/canonical-host"
 import { type Alternate, ogLocale, type SiteLang } from "@/lib/languages"
 import { type JsonLd, jsonLdText } from "@/lib/structured-data"
 import "@/styles/global.css"
 
 interface Props {
+  publicTheme?: boolean
   title: string
   description?: string
   /**
@@ -41,6 +43,7 @@ interface Props {
 }
 
 const {
+  publicTheme = false,
   title,
   description,
   image,
@@ -88,7 +91,7 @@ const SPECULATION_RULES = {
 }
 ---
 
-<html lang={lang}>
+<html lang={lang} data-public={publicTheme || undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -99,11 +102,9 @@ const SPECULATION_RULES = {
         once. Fonts are always fetched in CORS mode, hence `crossorigin`. */}
     <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={alegreyaLatin} as="font" type="font/woff2" crossorigin />
-    {/* Light only (docs/design.md, "Colour"). `only` keeps browsers from
-        darkening the page on their own; theme-color matches the browser's
-        toolbar to the white header. */}
-    <meta name="color-scheme" content="only light" />
+    <meta name="color-scheme" content={publicTheme ? "light dark" : "only light"} />
     <meta name="theme-color" content="#ffffff" />
+    {publicTheme && <script is:inline set:html={appearance} />}
     {description && <meta name="description" content={description} />}
     {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
     {/* The club's emblem, as in the header and on the app's icon. Imported, so

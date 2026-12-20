@@ -1100,11 +1100,23 @@ into figures (see "Rendered content" and docs/wp-import.md, "Tidying").
 
 ## Tokens
 
-### Colour: light only
+### Colour
 
-The site has one theme, light, since 2026-10-24 (the user's call: simpler, and
-done properly). The dark theme, its tokens and the script that switched to it
-are gone.
+Since 2026-12-20 the public site follows the device by default. **Utseende**
+sits beside the languages in the desktop strip and inside Meny on a phone.
+System, Ljust and Mörkt match the native app. The public shell reads the
+local preference before paint. System removes it. Without scripting the page
+follows the device and hides the picker. Admin always uses the light palette.
+
+Dark paper starts at the app's `#080B09`. Bläck becomes `#F2F5F3` and
+Blyerts `#A3AFA8`, so a long caption stays comfortable to read. Gran
+(`#102820`) keeps the day list and footer distinct. Reflex stays yellow.
+Green links use `#42BD75`. Filled actions use `#32B364` with `#06160D`
+lettering. Keep photographs in their original colours, including in the viewer.
+Only the map tiles get a filter. SVG figures use CSS variables and ECharts
+reads the matching literal palette in `lib/charts/theme.ts` on each redraw.
+
+The light palette follows.
 
 The values as they stand in `global.css` (the tinted neutrals since Dagslistan,
 2026-10-31; the paragraphs under the table record how they got there):
@@ -1132,14 +1144,11 @@ The values as they stand in `global.css` (the tinted neutrals since Dagslistan,
   with `--input` at 50% (`#F2F2F2`) and no border, so their edge is about
   1.1:1 against the card; WCAG 1.4.11 asks 3:1. Darkening the fill only made
   heavy grey bars. The fix is outlined fields, an edit to the generated
-  `input`, `textarea` and `native-select`. The public site has no fields.
+  `input`, `textarea` and `native-select`. The public search field has its own outline.
 - **Focus:** a 2 px `--ring` outline, offset 2 px, on anything without its own
   focus style. The inherited outline was the ring at 50%, 2.1:1.
-- **Light only, enforced:** `color-scheme: only light` (meta and CSS), which
-  also keeps Chrome on Android from darkening the page itself; `theme-color`
-  white, so a phone's toolbar meets the header. The `dark` variant is kept but
-  never matches, so the `dark:` classes in the generated shadcn components stay
-  off.
+- The browser toolbar follows the paper colour. Native controls use the active
+  colour scheme. The admin shell retains `only light`.
 
 Colour stays reserved for action and status, as in the app. Nothing on the
 public site is green unless it is a link or a control.
@@ -1947,9 +1956,8 @@ full, are in the roadmap's decision log.
   reverses step 3's decision below, because the user now puts joining first.
 - **Not done, waiting on the domain's email:** Kontaktpersoner rewritten around
   role addresses, with phone numbers only for those who want them.
-- ~~**Known contrast gap, shared with the app:** the dark theme's green with
-  near-white text is 3.26:1.~~ Gone with the dark theme (2026-10-24); light
-  mode's button is 4.96:1.
+- Filled actions keep a solid background on hover. The dark theme uses
+  dark lettering to keep the brighter green legible.
 
 ### Footer
 
@@ -2181,7 +2189,7 @@ question its caption asks:
 
 - ~~Larm (step 4) brings the first colour beyond green: rarity.~~ Done: a
   `--rarity` token (`oklch(0.536 0.191 29)`), taken from the app's
-  `RarityScale` 0–1 (`#C42A20`); its dark lift went with the dark theme. It is
+  `RarityScale` 0–1 (`#C42A20`); the dark equivalent is `#FF897D`. It is
   deliberately **not** `--destructive`, which means "this will break something".
   Spent on rarity levels 0–1 only.
 - If the display lead ever feels too loud for a trivial post (e.g. "Inställt

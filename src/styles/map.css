@@ -14,17 +14,17 @@
   font: inherit;
 
   /*
-   * Ink for things drawn *on the map*, which is not the page: a dark dot in a
-   * pale halo reads over water, forest and road alike.
+   * Ink for things drawn *on the map*, which is not the page: a dot in a
+   * contrasting halo reads over water, forest and road alike.
    */
-  --map-ink: oklch(0.36 0.012 155);
-  --map-halo: oklch(0.99 0 0 / 0.92);
+  --map-ink: light-dark(#343f38, #e1ece6);
+  --map-halo: light-dark(rgb(255 255 255 / 0.92), rgb(8 11 9 / 0.88));
 }
 /* OpenStreetMap's standard tiles are louder than anything else on the site —
    lime fields, pink built-up areas — and close to clashing with Markaryd green.
    Toned down here, the tile pane only, so the marks drawn over it stay crisp. */
 .leaflet-tile-pane {
-  filter: saturate(0.5) brightness(1.04) contrast(0.94);
+  filter: var(--tile-tone, saturate(0.5) brightness(1.04) contrast(0.94));
 }
 .lokal-pin {
   display: flex;
@@ -58,9 +58,9 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--gran);
+  background: var(--plot);
   box-shadow: 0 0 0 2px var(--map-halo);
-  color: #fff;
+  color: var(--background);
   font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -102,7 +102,7 @@
  * "Ovanlig" and rarer, the colour the text already uses for them.
  */
 .larm-pin {
-  fill: var(--gran, #14302a);
+  fill: var(--plot);
   fill-opacity: 1;
   stroke: var(--map-halo);
   stroke-width: 3;
@@ -136,15 +136,17 @@
   color: var(--foreground);
   border-color: var(--border);
 }
-.leaflet-control-zoom a:hover {
+.leaflet-control-zoom a:hover,
+.leaflet-control-zoom a:focus,
+.leaflet-control-zoom a.leaflet-disabled {
   background: var(--muted);
 }
-.leaflet-control-attribution {
-  background: color-mix(in oklab, var(--background) 82%, transparent);
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in oklab, var(--background) 95%, transparent);
   color: var(--muted-foreground);
   font-size: 0.6875rem;
 }
-.leaflet-control-attribution a {
+.leaflet-container .leaflet-control-attribution a {
   color: var(--muted-foreground);
   text-decoration: underline;
 }

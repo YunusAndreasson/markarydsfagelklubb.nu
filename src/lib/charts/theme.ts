@@ -1,31 +1,53 @@
-/**
- * The charts' palette and type, from the site's tokens (docs/design.md,
- * "Obsar och statistik"). Plain values, because a canvas can't read CSS
- * variables and the server-drawn SVG fallback uses the same ones.
- */
+// SVG, legends and species figures follow CSS even before hydration.
 export const ink = {
+  gran: "var(--plot)",
+  black: "var(--foreground)",
+  pencil: "var(--muted-foreground)",
+  line: "var(--border)",
+  tint: "var(--plot-tint)",
+  mark: "var(--foreground)",
+  band: "var(--plot-band)",
+  reflex: "#F2C230",
+  onGran: "rgba(255,255,255,0.55)",
+}
+
+// ECharts paints to canvas and needs literal colours. Keep the plot colours
+// aligned with the CSS above. On dark paper, higher counts get lighter.
+export const lightInk = {
+  ...ink,
   gran: "#14302A",
   black: "#17201D",
   pencil: "#53605B",
   green: "#137D41",
   ice: "#EEF3F1",
   line: "#DDE5E1",
-  reflex: "#F2C230",
-  white: "#FFFFFF",
-  /**
-   * Data colour (docs/design.md, "Linjalen"): a chart's ordinary marks on white
-   * are a mid tint of Gran, and the one it points out (this week, this year,
-   * today) is `mark`, full ink. Green stays for what the pointer is on, since
-   * green means "you can act on this".
-   */
-  tint: "#8FB0A4",
+  paper: "#FFFFFF",
+  popover: "#FFFFFF",
+  tint: "#709789",
   mark: "#17201D",
-  /** Ordinary marks on a Gran band; Reflex marks the ones it points out. */
-  onGran: "rgba(255,255,255,0.55)",
-} as const
+  band: "rgba(201,218,211,0.6)",
+  sequence: ["#EEF3F1", "#C9DAD3", "#8FB0A4", "#4F7A6C", "#14302A"],
+}
 
-/** Is to Gran, one hue, for heatmaps. */
-export const sequence = ["#EEF3F1", "#C9DAD3", "#8FB0A4", "#4F7A6C", "#14302A"] as const
+export const darkInk = {
+  ...ink,
+  gran: "#B7DECE",
+  black: "#F2F5F3",
+  pencil: "#A3AFA8",
+  green: "#42BD75",
+  ice: "#202622",
+  line: "#2A322D",
+  paper: "#080B09",
+  popover: "#191E1B",
+  tint: "#608F80",
+  mark: "#F2F5F3",
+  band: "rgba(67,105,90,0.4)",
+  sequence: ["#202622", "#314B41", "#527E6E", "#81AC9D", "#B7DECE"],
+}
+
+export function currentInk() {
+  return document.documentElement.classList.contains("dark") ? darkInk : lightInk
+}
 
 export const fontSans = "'Inter Variable', system-ui, sans-serif"
 export const fontDisplay = "'Alegreya Variable', Georgia, serif"

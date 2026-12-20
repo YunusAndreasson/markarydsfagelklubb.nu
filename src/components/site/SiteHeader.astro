@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronDown, Search } from "lucide-react"
 import logo from "@/assets/logo.webp"
 import logo48 from "@/assets/logo-48.webp"
 import logo96 from "@/assets/logo-96.webp"
+import Appearance from "@/components/site/Appearance.astro"
 import LanguageLinks from "@/components/site/LanguageLinks.astro"
 import SearchForm from "@/components/site/SearchForm.astro"
 import SectionPanel from "@/components/site/SectionPanel.astro"
@@ -61,7 +62,8 @@ const chevron =
   {/* The languages' strip, from md: a band of its own above the bar, so the bar
       keeps its one centre line (emblem, name, menu, Bli medlem). */}
   <div class="hidden border-b md:block">
-    <div class="mx-auto flex w-full max-w-page justify-end px-4 sm:px-6">
+    <div class="mx-auto flex w-full max-w-page items-center justify-end gap-5 px-4 sm:px-6">
+      <Appearance />
       <LanguageLinks variant="line" current={pageLang} />
     </div>
   </div>
@@ -178,7 +180,10 @@ const chevron =
         </summary>
         <nav aria-label="Huvudmeny" class="bg-background absolute inset-x-0 top-full z-20 border-b px-4 pt-2 pb-6 sm:px-6">
           <a href={joinPath} class={cn(buttonVariants(), "focus-strong mt-2 mb-3 flex h-12 w-full text-base md:hidden")}>Bli medlem</a>
-          <LanguageLinks variant="menu" current={pageLang} class="border-b md:hidden" />
+          <div class="flex flex-wrap items-center justify-between gap-x-3 border-b md:hidden">
+            <LanguageLinks variant="menu" current={pageLang} />
+            <Appearance />
+          </div>
           <ul class="flex flex-col">
             {
               menu.map((entry) => {

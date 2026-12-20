@@ -7,6 +7,7 @@ import {
   migrationHeight,
   phenologyCells,
 } from "./options"
+import { darkInk, lightInk } from "./theme"
 
 describe("phenologyCells", () => {
   it("scales each species to its own busiest week", () => {
@@ -117,4 +118,19 @@ describe("history", () => {
     ) as Record<string, unknown>
     expect(option.dataZoom).toBeUndefined()
   })
+})
+
+it("recolours migration cells, labels and tooltips without changing the data", () => {
+  for (const ink of [lightInk, darkInk]) {
+    expect(buildOption(migrationChart, false, false, ink)).toMatchObject({
+      tooltip: { backgroundColor: ink.popover, textStyle: { color: ink.black } },
+      visualMap: { inRange: { color: ink.sequence.slice(1) } },
+      series: expect.arrayContaining([
+        expect.objectContaining({
+          type: "heatmap",
+          itemStyle: { borderColor: ink.paper, borderWidth: 1 },
+        }),
+      ]),
+    })
+  }
 })

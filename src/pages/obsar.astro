@@ -21,9 +21,9 @@ import YearWatch from "@/components/site/species/YearWatch.astro"
 import SiteLayout from "@/layouts/site.astro"
 import { dayOfYear } from "@/lib/artportalen/aggregate"
 import { seasonWindow } from "@/lib/artportalen/taxa"
-import { bandColor, migrationHeight } from "@/lib/charts/options"
+import { migrationHeight } from "@/lib/charts/options"
 import { linesSvg } from "@/lib/charts/svg"
-import { ink, sequence } from "@/lib/charts/theme"
+import { ink } from "@/lib/charts/theme"
 import { groupObsar, obsarDescription } from "@/lib/obsar"
 import { obsarStore, store } from "@/lib/obsar-data"
 import {
@@ -124,11 +124,11 @@ const curveSvg =
       ) * 1.05,
     band:
       curves.low && curves.high
-        ? { low: curves.low, high: curves.high, color: bandColor }
+        ? { low: curves.low, high: curves.high, color: ink.band }
         : undefined,
     lines: [
       ...(curves.average ? [{ values: curves.average, color: ink.pencil, width: 1.5 }] : []),
-      ...(curves.previous ? [{ values: curves.previous, color: sequence[2] }] : []),
+      ...(curves.previous ? [{ values: curves.previous, color: ink.tint }] : []),
       { values: curves.current, color: ink.gran, width: 3 },
     ],
   })
@@ -137,7 +137,7 @@ const curveSvg =
 const curveLegend = curves
   ? [
       { label: String(year), color: ink.gran, weight: 3 },
-      ...(curves.previous ? [{ label: String(year - 1), color: sequence[2] }] : []),
+      ...(curves.previous ? [{ label: String(year - 1), color: ink.tint }] : []),
       ...(curves.average
         ? [{ label: `Snitt ${curves.averageYears} år`, color: ink.pencil, weight: 1.5 }]
         : []),
@@ -145,7 +145,7 @@ const curveLegend = curves
         ? [
             {
               label: `Variation ${curves.averageYears} år`,
-              color: bandColor,
+              color: ink.band,
               kind: "band" as const,
             },
           ]

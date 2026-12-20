@@ -3,6 +3,7 @@
 import { expect, it, vi } from "vitest"
 import { init } from "@/lib/charts/echarts-setup"
 import { buildOption } from "@/lib/charts/options"
+import { darkInk, lightInk } from "@/lib/charts/theme"
 import { whenVisible } from "@/lib/when-visible.client"
 import { mountObsarCharts } from "./obsar-chart.client"
 
@@ -73,10 +74,15 @@ it("draws only when visible and resizes only when the chart dimensions actually 
     expect(instance.resize).not.toHaveBeenCalled()
     width = 460
     resize()
-    expect(buildOption).toHaveBeenLastCalledWith(expect.anything(), false, true)
+    expect(buildOption).toHaveBeenLastCalledWith(expect.anything(), false, true, lightInk)
+    document.documentElement.classList.add("dark")
+    window.dispatchEvent(new Event("mafk-theme-change"))
+    expect(buildOption).toHaveBeenLastCalledWith(expect.anything(), false, true, darkInk)
+    expect(instance.setOption).toHaveBeenCalledTimes(3)
     expect(instance.resize).toHaveBeenCalledOnce()
   } finally {
     figure.remove()
+    document.documentElement.classList.remove("dark")
     vi.unstubAllGlobals()
   }
 })

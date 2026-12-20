@@ -1,5 +1,5 @@
 import type { EChartsCoreOption } from "echarts/core"
-import { fontSans, formatNumber, ink, MONTHS_SHORT, sequence } from "./theme"
+import { fontSans, formatNumber, lightInk, MONTHS_SHORT } from "./theme"
 
 /**
  * ECharts options for the Obsar figures. They run in the browser only (the
@@ -62,22 +62,24 @@ export type ChartData =
   | { kind: "seasons"; data: SeasonsData }
   | { kind: "migration"; data: MigrationData }
 
-const axisLabel = { color: ink.pencil, fontFamily: fontSans, fontSize: 12 }
-const axisLine = { lineStyle: { color: ink.line } }
-/** Solid hairlines: a dashed grid reads as a projection or a threshold. */
-const splitLine = { lineStyle: { color: ink.line, width: 1 } }
+function chartStyle(ink: typeof lightInk) {
+  const axisLabel = { color: ink.pencil, fontFamily: fontSans, fontSize: 12 }
+  const axisLine = { lineStyle: { color: ink.line } }
+  /** Solid hairlines: a dashed grid reads as a projection or a threshold. */
+  const splitLine = { lineStyle: { color: ink.line, width: 1 } }
 
-/** A normal year's range on the artkurva: sequence[1] lightened, under every line. */
-export const bandColor = "rgba(201,218,211,0.6)"
+  const tooltipBase = {
+    backgroundColor: ink.popover,
+    borderColor: ink.line,
+    borderWidth: 1,
+    padding: [8, 12],
+    textStyle: { color: ink.black, fontFamily: fontSans, fontSize: 13 },
+    extraCssText: "box-shadow:none;border-radius:4px;font-variant-numeric:tabular-nums;",
+  }
 
-const tooltipBase = {
-  backgroundColor: ink.white,
-  borderColor: ink.line,
-  borderWidth: 1,
-  padding: [8, 12],
-  textStyle: { color: ink.black, fontFamily: fontSans, fontSize: 13 },
-  extraCssText: "box-shadow:none;border-radius:4px;font-variant-numeric:tabular-nums;",
+  return { ink, axisLabel, axisLine, splitLine, tooltipBase }
 }
+type ChartStyle = ReturnType<typeof chartStyle>
 
 const dayMonthFormat = new Intl.DateTimeFormat("sv-SE", {
   day: "numeric",
@@ -96,7 +98,12 @@ const MONTH_STARTS = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335]
 /** Week bins (0–52) where a month begins, for month labels on a weekly axis. */
 const MONTH_WEEKS = MONTH_STARTS.map((start) => Math.floor(start / 7))
 
-function weekAxis(boundaryGap: boolean, position?: "top", narrow = false) {
+function weekAxis(
+  { axisLine, axisLabel }: ChartStyle,
+  boundaryGap: boolean,
+  position?: "top",
+  narrow = false
+) {
   const shown = narrow ? MONTH_WEEKS.filter((_, month) => month % 3 === 0) : MONTH_WEEKS
   return {
     type: "category" as const,
@@ -126,7 +133,13 @@ export function weekLabel(week: number): string {
 const BAND_BASE = "band-base"
 const BAND = "band"
 
-function artkurva(data: ArtkurvaData, motion: boolean, narrow: boolean): EChartsCoreOption {
+function artkurva(
+  style: ChartStyle,
+  data: ArtkurvaData,
+  motion: boolean,
+  narrow: boolean
+): EChartsCoreOption {
+  const { ink, axisLabel, splitLine, tooltipBase } = style
   const series: object[] = []
   const { low, high } = data
   if (low && high) {
@@ -145,7 +158,7 @@ function artkurva(data: ArtkurvaData, motion: boolean, narrow: boolean): ECharts
       ...band,
       name: BAND,
       data: high.map((value, week) => value - (low[week] ?? 0)),
-      areaStyle: { color: bandColor, opacity: 1 },
+      areaStyle: { color: ink.band, opacity: 1 },
     })
   }
   if (data.average) {
@@ -164,8 +177,8 @@ function artkurva(data: ArtkurvaData, motion: boolean, narrow: boolean): ECharts
       type: "line",
       data: data.previous,
       showSymbol: false,
-      lineStyle: { color: sequence[2], width: 2 },
-      itemStyle: { color: sequence[2] },
+      lineStyle: { color: ink.tint, width: 2 },
+      itemStyle: { color: ink.tint },
     })
   }
   series.push({
@@ -188,7 +201,7 @@ function artkurva(data: ArtkurvaData, motion: boolean, narrow: boolean): ECharts
     animation: motion,
     animationDuration: 900,
     grid: { left: 32, right: narrow ? 36 : 96, top: 16, bottom: 28 },
-    xAxis: weekAxis(false, undefined, narrow),
+    xAxis: weekAxis(style, false, undefined, narrow),
     yAxis: { type: "value", axisLabel, splitLine, minInterval: 10 },
     tooltip: {
       ...tooltipBase,
@@ -217,13 +230,19 @@ function artkurva(data: ArtkurvaData, motion: boolean, narrow: boolean): ECharts
   }
 }
 
-function phenology(data: PhenologyData, motion: boolean, narrow: boolean): EChartsCoreOption {
+function phenology(
+  style: ChartStyle,
+  data: PhenologyData,
+  motion: boolean,
+  narrow: boolean
+): EChartsCoreOption {
+  const { ink, axisLabel, tooltipBase } = style
   const names = data.species.map((one) => one.name)
   const cells = phenologyCells(data)
   return {
     animation: motion,
     grid: { left: narrow ? 104 : 132, right: 8, top: 28, bottom: 12 },
-    xAxis: { ...weekAxis(true, "top", narrow), axisLine: { show: false } },
+    xAxis: { ...weekAxis(style, true, "top", narrow), axisLine: { show: false } },
     yAxis: {
       type: "category",
       inverse: true,
@@ -243,7 +262,7 @@ function phenology(data: PhenologyData, motion: boolean, narrow: boolean): EChar
       dimension: 2,
       min: 0,
       max: 1,
-      inRange: { color: sequence.slice(1) },
+      inRange: { color: ink.sequence.slice(1) },
     },
     tooltip: {
       ...tooltipBase,
@@ -256,7 +275,7 @@ function phenology(data: PhenologyData, motion: boolean, narrow: boolean): EChar
       {
         type: "heatmap",
         data: cells,
-        itemStyle: { borderColor: ink.white, borderWidth: 1 },
+        itemStyle: { borderColor: ink.paper, borderWidth: 1 },
         emphasis: { itemStyle: { borderColor: ink.green, borderWidth: 2 } },
       },
     ],
@@ -279,7 +298,13 @@ export function phenologyCells(data: PhenologyData): [number, number, number, nu
   return cells
 }
 
-function accumulation(data: AccumulationData, motion: boolean, narrow: boolean): EChartsCoreOption {
+function accumulation(
+  style: ChartStyle,
+  data: AccumulationData,
+  motion: boolean,
+  narrow: boolean
+): EChartsCoreOption {
+  const { ink, axisLabel, axisLine, splitLine, tooltipBase } = style
   return {
     animation: motion,
     animationDuration: 1200,
@@ -337,7 +362,13 @@ function accumulation(data: AccumulationData, motion: boolean, narrow: boolean):
  * (founding, this year) in Reflex. No zoom: 57 bars fit, and a wheel or pinch
  * zoom would take the page's scroll.
  */
-function history(data: HistoryData, motion: boolean, narrow: boolean): EChartsCoreOption {
+function history(
+  style: ChartStyle,
+  data: HistoryData,
+  motion: boolean,
+  narrow: boolean
+): EChartsCoreOption {
+  const { ink, axisLabel, tooltipBase } = style
   const label = { ...axisLabel, color: "#B7CBC3" }
   return {
     animation: motion,
@@ -378,7 +409,7 @@ function history(data: HistoryData, motion: boolean, narrow: boolean): EChartsCo
             borderRadius: [1, 1, 0, 0],
           },
         })),
-        emphasis: { itemStyle: { color: ink.white } },
+        emphasis: { itemStyle: { color: "#fff" } },
       },
     ],
   }
@@ -394,7 +425,13 @@ export const PEOPLE_PANELS = [
 ] as const
 
 /** Species and observers as two panels on one year axis: two measures, two scales. */
-function people(data: HistoryData, motion: boolean, narrow: boolean): EChartsCoreOption {
+function people(
+  style: ChartStyle,
+  data: HistoryData,
+  motion: boolean,
+  narrow: boolean
+): EChartsCoreOption {
+  const { ink, axisLabel, axisLine, splitLine, tooltipBase } = style
   const years = data.years.map((one) => one.year)
   const panels = [
     { name: "Arter", values: data.years.map((one) => one.species || null) },
@@ -459,7 +496,8 @@ function people(data: HistoryData, motion: boolean, narrow: boolean): EChartsCor
   }
 }
 
-function seasons(data: SeasonsData, motion: boolean): EChartsCoreOption {
+function seasons(style: ChartStyle, data: SeasonsData, motion: boolean): EChartsCoreOption {
+  const { ink, axisLabel, tooltipBase } = style
   const cells: [number, number, number][] = []
   data.shares.forEach((months, row) => {
     months.forEach((share, month) => {
@@ -499,7 +537,7 @@ function seasons(data: SeasonsData, motion: boolean): EChartsCoreOption {
       textStyle: axisLabel,
       calculable: false,
       hoverLink: false,
-      inRange: { color: [...sequence] },
+      inRange: { color: [...ink.sequence] },
     },
     tooltip: {
       ...tooltipBase,
@@ -512,7 +550,7 @@ function seasons(data: SeasonsData, motion: boolean): EChartsCoreOption {
       {
         type: "heatmap",
         data: cells,
-        itemStyle: { borderColor: ink.white, borderWidth: 1 },
+        itemStyle: { borderColor: ink.paper, borderWidth: 1 },
         emphasis: { itemStyle: { borderColor: ink.green, borderWidth: 2 } },
       },
     ],
@@ -531,7 +569,7 @@ export function migrationHeight(data: Pick<MigrationData, "panels">): number {
 }
 
 /** "Brukar komma 7 maj och lämna 16 aug." in a tooltip's quiet line. */
-function usualLine(kind: "summer" | "winter", row: MigrationRow): string {
+function usualLine(ink: typeof lightInk, kind: "summer" | "winter", row: MigrationRow): string {
   const come = row.arrival
     ? kind === "winter"
       ? `Brukar komma tillbaka ${row.arrival}`
@@ -549,7 +587,13 @@ function usualLine(kind: "summer" | "winter", row: MigrationRow): string {
  * axis. Today is a rule in ink and this year's arrivals ink dots ringed in
  * white, so they hold on the darkest cells; green is only the pointer's.
  */
-function migration(data: MigrationData, motion: boolean, narrow: boolean): EChartsCoreOption {
+function migration(
+  style: ChartStyle,
+  data: MigrationData,
+  motion: boolean,
+  narrow: boolean
+): EChartsCoreOption {
+  const { ink, axisLabel, tooltipBase } = style
   const { row: rowHeight, top, gap } = MIGRATION_LAYOUT
   const panels = data.panels.filter((panel) => panel.rows.length > 0)
   const left = narrow ? 104 : 140
@@ -566,7 +610,7 @@ function migration(data: MigrationData, motion: boolean, narrow: boolean): EChar
     xAxisIndex: index,
     yAxisIndex: index,
     data: phenologyCells({ species: panel.rows }),
-    itemStyle: { borderColor: ink.white, borderWidth: 1 },
+    itemStyle: { borderColor: ink.paper, borderWidth: 1 },
     emphasis: { itemStyle: { borderColor: ink.green, borderWidth: 2 } },
     markLine: {
       silent: true,
@@ -595,7 +639,7 @@ function migration(data: MigrationData, motion: boolean, narrow: boolean): EChar
     yAxisIndex: 0,
     z: 3,
     symbolSize: 7,
-    itemStyle: { color: ink.mark, borderColor: ink.white, borderWidth: 1.5 },
+    itemStyle: { color: ink.mark, borderColor: ink.paper, borderWidth: 1.5 },
     data: (first?.kind === "summer" ? first.rows : []).flatMap((row, index) =>
       row.thisYear ? [[row.thisYear.week, index]] : []
     ),
@@ -604,7 +648,7 @@ function migration(data: MigrationData, motion: boolean, narrow: boolean): EChar
     animation: motion,
     grid: grids,
     xAxis: panels.map((_, index) => ({
-      ...weekAxis(true, "top", narrow),
+      ...weekAxis(style, true, "top", narrow),
       gridIndex: index,
       axisLine: { show: false },
     })),
@@ -641,7 +685,7 @@ function migration(data: MigrationData, motion: boolean, narrow: boolean): EChar
       min: 0,
       max: 1,
       seriesIndex: panels.map((_, index) => index),
-      inRange: { color: sequence.slice(1) },
+      inRange: { color: ink.sequence.slice(1) },
     },
     tooltip: {
       ...tooltipBase,
@@ -649,13 +693,13 @@ function migration(data: MigrationData, motion: boolean, narrow: boolean): EChar
         if (item.seriesType === "scatter") {
           const row = first?.rows[item.value[1] ?? -1]
           if (!row?.thisYear) return ""
-          return `<b>${row.name}</b><div>I år kom den första ${row.thisYear.day}</div>${usualLine("summer", row)}`
+          return `<b>${row.name}</b><div>I år kom den första ${row.thisYear.day}</div>${usualLine(ink, "summer", row)}`
         }
         const panel = panels[item.seriesIndex]
         const [week = 0, index = 0, , count = 0] = item.value
         const row = panel?.rows[index]
         if (!panel || !row) return ""
-        return `<b>${row.name}</b><div style="color:${ink.pencil}">${weekLabel(week)}</div><div>${formatNumber(count)} ${count === 1 ? "rapport" : "rapporter"} på ${data.years} år</div>${usualLine(panel.kind, row)}`
+        return `<b>${row.name}</b><div style="color:${ink.pencil}">${weekLabel(week)}</div><div>${formatNumber(count)} ${count === 1 ? "rapport" : "rapporter"} på ${data.years} år</div>${usualLine(ink, panel.kind, row)}`
       },
     },
     series: [...heatmaps, dots],
@@ -684,21 +728,27 @@ export function chartHref(chart: ChartData, click: ChartClick): string | null {
 }
 
 /** `narrow`: the chart is under 480 px wide, so labels thin out and margins tighten. */
-export function buildOption(chart: ChartData, motion: boolean, narrow = false): EChartsCoreOption {
+export function buildOption(
+  chart: ChartData,
+  motion: boolean,
+  narrow = false,
+  ink = lightInk
+): EChartsCoreOption {
+  const style = chartStyle(ink)
   switch (chart.kind) {
     case "artkurva":
-      return artkurva(chart.data, motion, narrow)
+      return artkurva(style, chart.data, motion, narrow)
     case "phenology":
-      return phenology(chart.data, motion, narrow)
+      return phenology(style, chart.data, motion, narrow)
     case "accumulation":
-      return accumulation(chart.data, motion, narrow)
+      return accumulation(style, chart.data, motion, narrow)
     case "history":
-      return history(chart.data, motion, narrow)
+      return history(style, chart.data, motion, narrow)
     case "people":
-      return people(chart.data, motion, narrow)
+      return people(style, chart.data, motion, narrow)
     case "seasons":
-      return seasons(chart.data, motion)
+      return seasons(style, chart.data, motion)
     case "migration":
-      return migration(chart.data, motion, narrow)
+      return migration(style, chart.data, motion, narrow)
   }
 }

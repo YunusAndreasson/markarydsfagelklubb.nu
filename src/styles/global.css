@@ -10,10 +10,7 @@
 @import "@fontsource-variable/alegreya/wght-italic.css";
 @import "./content.css";
 
-/* The site is light only (2026-10-24). Nothing sets `.dark`, so the `dark:`
-   classes inside the generated shadcn components, and shadcn's own stylesheet,
-   never apply. Keep the line: without it Tailwind's default `dark` variant
-   follows the visitor's OS setting and those classes would switch on. */
+/* Admin stays light even when the OS prefers dark. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -148,14 +145,77 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 }
+/* Only the public shell opts in. Without scripting, follow the device. */
+@custom-variant night {
+  &.dark { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:not([data-appearance]) { @slot; }
+  }
+}
+
+html[data-public] {
+  --action: var(--primary);
+  --action-hover: #106b38;
+  --field-edge: #798680;
+  --plot: #14302a;
+  --plot-tint: #709789;
+  --plot-band: rgba(201,218,211,0.6);
+  --tile-tone: saturate(0.5) brightness(1.04) contrast(0.94);
+  @variant night {
+    color-scheme: dark;
+    --background: #080b09;
+    --foreground: #f2f5f3;
+    --card: #151816;
+    --card-foreground: var(--foreground);
+    --popover: #191e1b;
+    --popover-foreground: var(--foreground);
+    --primary: #42bd75;
+    --action: #32b364;
+    --action-hover: #4bc47a;
+    --primary-foreground: #06160d;
+    --secondary: #232724;
+    --secondary-foreground: var(--foreground);
+    --muted: #202622;
+    --muted-foreground: #a3afa8;
+    --gran: #102820;
+    --accent: var(--muted);
+    --accent-foreground: var(--foreground);
+    --destructive: #ff7779;
+    --rarity: #ff897d;
+    --rarity-0: #bf352c;
+    --rarity-1: #a64f0e;
+    --rarity-2: #493910;
+    --rarity-2-foreground: #f3d577;
+    --rarity-3: #3a3423;
+    --rarity-3-foreground: #d7c693;
+    --rarity-4: #27343e;
+    --rarity-4-foreground: #bccdd9;
+    --rarity-5: var(--muted);
+    --rarity-5-foreground: var(--muted-foreground);
+    --border: #2a322d;
+    --input: #303a34;
+    --field-edge: #65756c;
+    --ring: #56ce88;
+    --plot: #b7dece;
+    --plot-tint: #608f80;
+    --plot-band: rgba(67,105,90,0.4);
+    --tile-tone: invert(1) hue-rotate(180deg) saturate(0.42) brightness(1.18) contrast(0.88);
+  }
+}
+
+/* A solid hover keeps the label legible on both light and dark paper. */
+html[data-public] .bg-primary.text-primary-foreground {
+  background-color: var(--action);
+  &:hover { background-color: var(--action-hover); }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
     @apply font-sans;
-    /* `only` also opts out of forced darkening (Chrome on Android's auto dark
-       theme), which would otherwise repaint a light-only page itself. */
+    /* Prevent automatic darkening in admin and when light is selected. */
     color-scheme: only light;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;

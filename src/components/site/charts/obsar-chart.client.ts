@@ -1,4 +1,5 @@
 import type { ChartData } from "@/lib/charts/options"
+import { currentInk } from "@/lib/charts/theme"
 import { propsOf, whenVisible } from "@/lib/when-visible.client"
 
 /**
@@ -48,7 +49,11 @@ async function draw(element: HTMLElement, chart: ChartData): Promise<void> {
   let width = element.clientWidth
   let height = element.clientHeight
   let narrow = width < 480
-  instance.setOption(buildOption(chart, motion, narrow))
+  const redraw = () => {
+    instance.setOption(buildOption(chart, false, narrow, currentInk()), { notMerge: true })
+  }
+  instance.setOption(buildOption(chart, motion, narrow, currentInk()))
+  window.addEventListener("mafk-theme-change", redraw)
   // A bird's row or name opens its species page; the table under the figure
   // has the same links for a keyboard and a screen reader. On a touch screen a
   // tap is how a cell's tooltip opens, so there only the names navigate.
@@ -70,7 +75,7 @@ async function draw(element: HTMLElement, chart: ChartData): Promise<void> {
     const nextNarrow = width < 480
     if (nextNarrow !== narrow) {
       narrow = nextNarrow
-      instance.setOption(buildOption(chart, false, narrow), { notMerge: true })
+      redraw()
     }
     instance.resize()
   }

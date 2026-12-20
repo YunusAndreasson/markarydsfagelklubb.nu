@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { LEAGUE_RACE_SIZE, type LeagueRunner } from "@/lib/charts/league-frames"
-import { fontSans, ink } from "@/lib/charts/theme"
+import { currentInk, fontSans } from "@/lib/charts/theme"
 
 /**
  * The year's league as a race (docs/design.md, "Obsar och statistik"): the
@@ -55,9 +55,19 @@ export default function LeagueRace({ year, frames, runners }: Props) {
       const { init } = await import("@/lib/charts/echarts-bar")
       if (disposed) return
       const instance = init(element, undefined, { renderer: "canvas" })
+      const ink = currentInk()
+      const recolor = () => {
+        const colors = currentInk()
+        instance.setOption({
+          yAxis: { axisLabel: { color: colors.black } },
+          series: [{ itemStyle: { color: colors.gran }, label: { color: colors.black } }],
+        })
+      }
+      window.addEventListener("mafk-theme-change", recolor)
       const resize = () => instance.resize()
       let observer: ResizeObserver | undefined
       cleanup = () => {
+        window.removeEventListener("mafk-theme-change", recolor)
         observer?.disconnect()
         window.removeEventListener("resize", resize)
         instance.dispose()
