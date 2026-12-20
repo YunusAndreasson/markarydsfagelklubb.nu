@@ -74,7 +74,7 @@ const linkClass = "action-link"
   menu={navigation.menu}
 >
   <article class="page-stack">
-    <PageHeader title="Bli medlem" crumbs={[{ href: "/om-foreningen", label: "Klubben" }]} ingress={PITCH} />
+    <PageHeader title={m ? `Bli medlem ${m.year}` : "Bli medlem"} crumbs={[{ href: "/om-foreningen", label: "Klubben" }]} ingress={PITCH} />
 
     {/* Whom to ask sits in the outer margin beside the steps (docs/design.md,
         "Uppslaget"); on a phone it follows them. */}
