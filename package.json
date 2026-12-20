@@ -28,7 +28,7 @@
     "wp-import:redirects": "tsx scripts/wp-import/write-redirects.ts"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.11",
+    "@astrojs/cloudflare": "^15.0.0",
     "@astrojs/react": "^7.1.10",
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/alegreya": "^5.3.1",
