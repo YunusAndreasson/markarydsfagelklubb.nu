@@ -20,7 +20,8 @@ component.
   you edit it sparingly. `cn()` comes from the `cn` package (shadcn's
   clsx + tailwind-merge replacement), re-exported by `@/lib/utils`.
 - **Semantic tokens only** (`bg-primary`, `text-muted-foreground`): they carry
-  the light and dark themes (docs/design.md, "Colour"). Markaryd green, defined in `src/styles/global.css`, must stay in step with
+  the light and dark themes (docs/design.md, "Colour"). Markaryd green, defined
+  in `src/styles/global.css`, must stay in step with
   `../mafk-mobie/src/constants/theme.ts`. The site's neutrals, Gran and Reflex are
   its own (docs/design.md, "Dagslistan"); on a Gran band use `surface-gran`.
 - `className` is for layout, not for recolouring components. Use `size-*`, not
