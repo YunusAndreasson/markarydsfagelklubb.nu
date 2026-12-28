@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import AdminLayout from "@/layouts/admin.astro"
 import { deleteCategory, listCategories, saveCategory, WRITE_MESSAGES } from "@/lib/admin-content"
-import { categoryDescription, hasDescriptionColumn } from "@/lib/category-description"
 import { type FieldErrors, LIMITS, parseCategoryForm, parseRouteId } from "@/lib/content-form"
 
 const { supabase } = Astro.locals
@@ -53,9 +52,6 @@ if (Astro.request.method === "POST") {
 const { data: categories, error } = await listCategories(supabase)
 if (error) console.error(`mafk-web: list categories failed — ${error.message}`)
 const nameError = errors.name ?? errors.slug
-// The field appears once `categories.description` exists (its migration); before
-// that the forms don't send it, and saving works as it did.
-const withDescription = hasDescriptionColumn(categories ?? [])
 const descriptionValue = (target: number | "new", saved: string) =>
   errorFor === target && draftDescription !== null ? draftDescription : saved
 const confirmId = parseRouteId(Astro.url.searchParams.get("ta-bort") ?? undefined)
@@ -106,17 +102,15 @@ const confirming = (categories ?? []).find((category) => category.id === confirm
                 <Input id={`name-${category.id}`} name="name" value={category.name} className="h-11" required aria-invalid={errorFor === category.id && nameError ? true : undefined} />
                 {errorFor === category.id && <FieldError>{nameError}</FieldError>}
               </Field>
-              <Button type="submit" name="intent" value="save" variant="outline" className="h-11">{withDescription ? "Spara" : "Byt namn"}</Button>
+              <Button type="submit" name="intent" value="save" variant="outline" className="h-11">Spara</Button>
               <a href={`/admin/kategorier?ta-bort=${category.id}`} class={buttonVariants({ variant: "destructive", className: "h-11" })}>Ta bort</a>
             </div>
-            {withDescription && (
-              <Field data-invalid={errorFor === category.id && errors.description ? true : undefined}>
-                <FieldLabel htmlFor={`description-${category.id}`}>Beskrivning</FieldLabel>
-                <Textarea id={`description-${category.id}`} name="description" rows={2} maxLength={LIMITS.description} defaultValue={descriptionValue(category.id, categoryDescription(category))} aria-invalid={errorFor === category.id && errors.description ? true : undefined} />
-                <FieldDescription>Visas under namnet på kategorins sida. Lämna tomt om namnet säger allt.</FieldDescription>
-                {errorFor === category.id && errors.description && <FieldError>{errors.description}</FieldError>}
-              </Field>
-            )}
+            <Field data-invalid={errorFor === category.id && errors.description ? true : undefined}>
+              <FieldLabel htmlFor={`description-${category.id}`}>Beskrivning</FieldLabel>
+              <Textarea id={`description-${category.id}`} name="description" rows={2} maxLength={LIMITS.description} defaultValue={descriptionValue(category.id, category.description)} aria-invalid={errorFor === category.id && errors.description ? true : undefined} />
+              <FieldDescription>Visas under namnet på kategorins sida. Lämna tomt om namnet säger allt.</FieldDescription>
+              {errorFor === category.id && errors.description && <FieldError>{errors.description}</FieldError>}
+            </Field>
           </form>
         </li>
       ))}
@@ -134,13 +128,11 @@ const confirming = (categories ?? []).find((category) => category.id === confirm
         </Field>
         <Button type="submit" name="intent" value="save" className="h-11">Lägg till</Button>
       </div>
-      {withDescription && (
-        <Field data-invalid={errorFor === "new" && errors.description ? true : undefined}>
-          <FieldLabel htmlFor="description-new">Beskrivning</FieldLabel>
-          <Textarea id="description-new" name="description" rows={2} maxLength={LIMITS.description} defaultValue={descriptionValue("new", "")} aria-invalid={errorFor === "new" && errors.description ? true : undefined} />
-          {errorFor === "new" && errors.description && <FieldError>{errors.description}</FieldError>}
-        </Field>
-      )}
+      <Field data-invalid={errorFor === "new" && errors.description ? true : undefined}>
+        <FieldLabel htmlFor="description-new">Beskrivning</FieldLabel>
+        <Textarea id="description-new" name="description" rows={2} maxLength={LIMITS.description} defaultValue={descriptionValue("new", "")} aria-invalid={errorFor === "new" && errors.description ? true : undefined} />
+        {errorFor === "new" && errors.description && <FieldError>{errors.description}</FieldError>}
+      </Field>
     </form>
   </div>
 </AdminLayout>

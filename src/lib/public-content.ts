@@ -1,4 +1,3 @@
-import { categoryDescription } from "./category-description"
 import { readIdentityRows } from "./identity-rows"
 import { type Cursor, newerThan, olderThan } from "./keyset"
 import type { LokalPointRow } from "./lokal-points"
@@ -428,11 +427,7 @@ export async function listEventsForFeed(
   return data
 }
 
-/**
- * The categories, for the tabs and a category page's ingress. Whole rows, so the
- * read works before and after the migration that adds `description`
- * (src/lib/category-description.ts says why).
- */
+/** The categories, for the tabs and a category page's ingress. */
 export async function listPublicCategories(db: SupabasePublicClient) {
   const { data, error } = await db.from("categories").select("*").order("sort_order").order("name")
   if (error) console.error(`mafk-web: list categories failed — ${error.message}`)
@@ -440,7 +435,7 @@ export async function listPublicCategories(db: SupabasePublicClient) {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    description: categoryDescription(row),
+    description: row.description,
   }))
 }
 

@@ -141,7 +141,6 @@ export async function deleteEvent(
 
 // Categories
 
-/** Whole rows, so `description` comes along once its migration is applied (category-description.ts). */
 export async function listCategories(supabase: SupabaseServerClient) {
   return supabase.from("categories").select("*").order("sort_order").order("name")
 }

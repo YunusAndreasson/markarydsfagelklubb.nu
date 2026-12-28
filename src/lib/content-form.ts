@@ -365,8 +365,7 @@ export type CategoryForm = { name: string; slug: string; description?: string }
 
 /**
  * A category's form. The description is read only when the form has the field,
- * which /admin/kategorier shows once `categories.description` exists: sending
- * a column the database doesn't have would fail the save.
+ * so a form without it leaves the saved one alone.
  */
 export function parseCategoryForm(form: FormData): Parsed<CategoryForm> {
   const errors: FieldErrors = {}
