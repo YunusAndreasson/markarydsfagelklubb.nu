@@ -14,12 +14,22 @@ export type ServerEnv = {
 
 export type ServerEnvResult = { ok: true; env: ServerEnv } | { ok: false; problems: string[] }
 
-function readString(source: Record<string, unknown>, name: string): string | null {
+type EnvName =
+  "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY" | "SUPABASE_SECRET_KEY" | "ARTPORTALEN_API_KEY"
+
+/**
+ * What the parsers read. Named here rather than taken from the generated
+ * `Cloudflare.Env`, which lists a secret only where a `.dev.vars` holds it, so
+ * never in CI.
+ */
+export type EnvSource = { readonly [Name in EnvName]?: unknown }
+
+function readString(source: EnvSource, name: EnvName): string | null {
   const value = source[name]
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null
 }
 
-export function parseServerEnv(source: Record<string, unknown>): ServerEnvResult {
+export function parseServerEnv(source: EnvSource): ServerEnvResult {
   const problems: string[] = []
 
   const supabaseUrl = readString(source, "SUPABASE_URL")
@@ -67,7 +77,7 @@ export type AlertsEnvResult = { ok: true; env: AlertsEnv } | { ok: false; proble
  * would mean defaulting a missing value, which this file exists to refuse. So
  * it is a second parser with a second failure, and only `/larm*` answers 503.
  */
-export function parseAlertsEnv(source: Record<string, unknown>): AlertsEnvResult {
+export function parseAlertsEnv(source: EnvSource): AlertsEnvResult {
   const problems: string[] = []
 
   const supabaseUrl = readString(source, "SUPABASE_URL")
@@ -107,7 +117,7 @@ export type ArtportalenEnvResult =
   { ok: true; env: ArtportalenEnv } | { ok: false; problems: string[] }
 
 /** Parsed apart from the rest, so a missing key stops the statistics jobs and nothing else. */
-export function parseArtportalenEnv(source: Record<string, unknown>): ArtportalenEnvResult {
+export function parseArtportalenEnv(source: EnvSource): ArtportalenEnvResult {
   const apiKey = readString(source, "ARTPORTALEN_API_KEY")
   if (!apiKey) return { ok: false, problems: ["ARTPORTALEN_API_KEY is missing"] }
   return { ok: true, env: { apiKey } }

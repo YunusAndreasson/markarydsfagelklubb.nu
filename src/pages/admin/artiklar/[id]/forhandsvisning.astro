@@ -4,7 +4,7 @@ export const prerender = false
 import ArticleView from "@/components/site/ArticleView.astro"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import SiteLayout from "@/layouts/site.astro"
-import { type AdminPageRow, listCategories, listPageRows, loadArticle } from "@/lib/admin-content"
+import { listCategories, listPageRows, loadArticle } from "@/lib/admin-content"
 import { parseRouteId } from "@/lib/content-form"
 import type { MediaFormat } from "@/lib/media"
 import { buildPageTree } from "@/lib/page-tree"
@@ -29,9 +29,7 @@ const [{ data: stored }, { data: categories }, { data: pageRows }] = await Promi
 if (!stored) return new Response(null, { status: 404 })
 
 // The menu a visitor would see: published pages only.
-const visible = ((pageRows ?? []) as AdminPageRow[]).filter(
-  (row) => publishStateOf(row, now) === "published"
-)
+const visible = (pageRows ?? []).filter((row) => publishStateOf(row, now) === "published")
 const menu = buildSiteMenu(buildPageTree(visible))
 
 const category = (categories ?? []).find((candidate) => candidate.id === stored.category_id)

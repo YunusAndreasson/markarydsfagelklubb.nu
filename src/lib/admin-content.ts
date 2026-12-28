@@ -158,16 +158,10 @@ export async function saveCategory(
   values: { name: string; slug: string; description?: string }
 ): Promise<WriteResult> {
   const { slug, ...changes } = values
-  // `description` is in the generated types only after `pnpm types:db` follows
-  // its migration; until then parseCategoryForm never sends it, so the
-  // assertions only bridge the types, never a missing column.
   const { error } =
     id === null
-      ? await supabase.from("categories").insert(values as Tables["categories"]["Insert"])
-      : await supabase
-          .from("categories")
-          .update(changes as Tables["categories"]["Update"])
-          .eq("id", id)
+      ? await supabase.from("categories").insert(values)
+      : await supabase.from("categories").update(changes).eq("id", id)
   return error ? failure("save category", error) : { ok: true, value: null }
 }
 

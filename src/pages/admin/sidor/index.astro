@@ -7,7 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import AdminLayout from "@/layouts/admin.astro"
-import { type AdminPageRow, listPageRows, movePage, WRITE_MESSAGES } from "@/lib/admin-content"
+import { listPageRows, movePage, WRITE_MESSAGES } from "@/lib/admin-content"
 import { parseRouteId } from "@/lib/content-form"
 import { buildPageTree, flattenTree } from "@/lib/page-tree"
 
@@ -18,7 +18,7 @@ const client = supabase
 async function readTree() {
   const { data, error } = await listPageRows(client)
   if (error) console.error(`mafk-web: list pages failed — ${error.message}`)
-  const rows = (data ?? []) as AdminPageRow[]
+  const rows = data ?? []
   return { rows, tree: buildPageTree(rows), failed: Boolean(error) }
 }
 

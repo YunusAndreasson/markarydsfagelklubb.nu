@@ -10,14 +10,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import AdminLayout from "@/layouts/admin.astro"
-import {
-  type AdminPageRow,
-  deletePage,
-  listPageRows,
-  loadPage,
-  savePage,
-  WRITE_MESSAGES,
-} from "@/lib/admin-content"
+import { deletePage, listPageRows, loadPage, savePage, WRITE_MESSAGES } from "@/lib/admin-content"
 import {
   type FieldErrors,
   LIMITS,
@@ -58,7 +51,7 @@ if (rowsError) {
   console.error(`mafk-web: list pages failed — ${rowsError.message}`)
   return new Response("Sidorna kunde inte läsas just nu.", { status: 503 })
 }
-const tree = buildPageTree((rows ?? []) as AdminPageRow[])
+const tree = buildPageTree(rows ?? [])
 // A page can't move under itself or anything below it.
 const forbiddenParentIds = new Set<number>(id === null ? [] : [id, ...descendantIds(tree, id)])
 const parentChoices = flattenTree(tree).filter(
