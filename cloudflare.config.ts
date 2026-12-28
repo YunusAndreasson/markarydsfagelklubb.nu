@@ -30,7 +30,7 @@ export default defineConfig({
     // The site's address since the launch (step 9, 2026-11-15). Custom domains:
     // Cloudflare makes the DNS records and the certificate, and the zone
     // (Cloudflare DNS since 2026-11-15) must have no other A/AAAA/CNAME at these
-    // names. www answers too, and the middleware 301s it to the apex
+    // names. www answers too, and src/worker.ts 301s it to the apex
     // (src/lib/canonical-host.ts).
     domains: ["markarydsfagelklubb.nu", "www.markarydsfagelklubb.nu"],
 

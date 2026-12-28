@@ -1,6 +1,8 @@
 import { handle } from "@astrojs/cloudflare/handler"
 import { createClient } from "@/lib/artportalen/client"
 import { FAST_CRON, NIGHTLY_CRON, runFast, runNightly } from "@/lib/artportalen/jobs"
+import { canonicalRedirect, visitorScheme } from "@/lib/canonical-host"
+import { applySecurityHeaders } from "@/lib/security-headers"
 import { readArtportalenEnv, readObsarKv } from "@/lib/worker-env"
 import { slashedOldPath } from "@/lib/wp-redirects"
 
@@ -12,6 +14,10 @@ import { slashedOldPath } from "@/lib/wp-redirects"
  */
 export default {
   /**
+   * One address for the site: www, workers.dev and plain http move to the apex
+   * over https. Here and not in the middleware, which Astro's handler skips for a
+   * prerendered page.
+   *
    * An old WordPress URL with its trailing slash asks for its bare path first,
    * and a 301 from that (the map's, in the middleware) goes straight back: one
    * hop instead of Astro's slash redirect and then the map's. If the bare path
@@ -20,6 +26,15 @@ export default {
    */
   async fetch(request, env, context) {
     const url = new URL(request.url)
+    const canonical = canonicalRedirect(url, visitorScheme(request.headers))
+    if (canonical) {
+      return applySecurityHeaders(
+        new Response(null, {
+          status: 301,
+          headers: { Location: canonical, "Cache-Control": "public, max-age=86400" },
+        })
+      )
+    }
     const bare =
       request.method === "GET" || request.method === "HEAD" ? slashedOldPath(url.pathname) : null
     if (bare) {
