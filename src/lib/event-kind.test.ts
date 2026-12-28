@@ -1,22 +1,22 @@
+import { readdirSync, readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
-import {
-  DEFAULT_EVENT_KIND,
-  EVENT_KIND_LABELS,
-  EVENT_KINDS,
-  isEventKind,
-  publicEventKindLabel,
-} from "./event-kind"
+import { DEFAULT_EVENT_KIND, EVENT_KINDS, isEventKind, publicEventKindLabel } from "./event-kind"
 
 describe("event kinds", () => {
-  it("labels every value, and nothing else", () => {
-    expect(Object.keys(EVENT_KIND_LABELS)).toEqual([...EVENT_KINDS])
-  })
-
-  it("uses values the slug and column checks both accept", () => {
-    for (const kind of EVENT_KINDS) {
-      expect(kind, kind).toMatch(/^[a-z]+$/)
-    }
+  it("are exactly the values the events table accepts", () => {
+    // Apart, the admin offers a kind that the save then refuses. The last
+    // migration to set the constraint wins.
+    const folder = new URL("../../supabase/migrations/", import.meta.url)
+    const accepted = readdirSync(folder)
+      .sort()
+      .flatMap((file) => [
+        ...readFileSync(new URL(file, folder), "utf8").matchAll(
+          /check \(kind in \(('exkursion'[^)]*)\)\)/g
+        ),
+      ])
+      .at(-1)?.[1]
+    expect(accepted?.split(",").map((value) => value.trim().slice(1, -1))).toEqual([...EVENT_KINDS])
   })
 })
 
