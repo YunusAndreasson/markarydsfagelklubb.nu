@@ -7,12 +7,11 @@ exception: the visitor pages `/en` and `/de` (copy in `src/lib/visitor-guide.ts`
 docs/design.md "Besökare"), which the header links to. Code, comments and docs
 are English.
 
-**Status: step 5 — kalender.** On top of the stack, the Supabase wiring,
-CI, local shipping and the gated `/admin` that exactly one administrator signs
-in to (email + password), the site has its own tables (pages, articles,
-categories, media, events) and the `site-media` bucket; `/admin` edits them
-with a Tiptap editor, and the public site renders them. The article, page and
-event content is dummy (`exempel-` slugs) until the WordPress import in step 8.
+**Status: live since 2026-11-15** (step 9). Exactly one administrator signs in to
+the gated `/admin` (email + password). The site has its own tables (pages,
+articles, categories, media, events) and the `site-media` bucket; `/admin` edits
+them with a Tiptap editor, and the public site renders them. The articles and
+pages came from WordPress (step 8, October–November 2026).
 **Step 4 added the public larm feed** (`/larm`), which publishes the live app's
 alert log — real member data, read with the site's first Worker secret.
 **Step 5 added the kalender**: `/kalender` and `/kalender.ics`, the club's own
@@ -32,8 +31,8 @@ you've been asked for. The full agenda, the
 decisions and the step order are in `docs/roadmap.md`; plan a step from its
 section there. The public site's design is in `docs/design.md`.
 
-**Step 8 is the WordPress import.** Its build spec is `docs/wp-import.md` —
-read it before touching `scripts/wp-import/`. The decisions behind it are in
+The WordPress import's spec is `docs/wp-import.md`; read it before touching
+`scripts/wp-import/`. The decisions behind it are in
 `docs/roadmap.md` (F2 and the decision log).
 
 **The larm feed is the one place this site publishes members' own data**,
@@ -78,7 +77,6 @@ that this repo mirrors.
 | `pnpm ship` | **The only deploy path.** Needs a clean `main`; runs verify, `wrangler deploy` (logged-in OAuth), then the smoke test. Only when the user asks |
 | `scripts/smoke-test.sh <url>` | Home page + `/api/health` must be ok |
 | `pnpm admin:password <email>` | Set the admin's password. **The user runs it** in their own terminal (hidden prompts); never run it or handle the password yourself |
-| `supabase db query --linked -f scripts/dummy-content.sql` | Load the dummy articles and pages (`exempel-` slugs). `dummy-content-delete.sql` removes them, and runs before the WordPress import. Writes only this repo's tables |
 
 Production is https://markarydsfagelklubb.nu (the Worker `mafk-web`; its workers.dev
 name redirects there), shipped **from the
@@ -136,11 +134,9 @@ In short:
   never the file.
 - Bindings come from `import { env } from "cloudflare:workers"`, wrapped in
   `src/lib/worker-env.ts`. `Astro.locals.runtime` was removed.
-- `run_worker_first` stays the **array** form: `["/*", "!/_astro/*", …]`.
-  Every page runs the Worker first; the static files are excluded, one `!`
-  entry each. **A new file in `public/` needs its own exclusion**, or every
-  request for it costs a Worker invocation. `_redirects` never applies to
-  Worker responses, so old-URL redirects live in the Worker (roadmap D6).
+- Every page runs the Worker first (`run_worker_first`), and `_redirects` never
+  applies to Worker responses, so old-URL redirects live in the Worker (roadmap
+  D6).
 - Astro sessions are off (`session: false`) and images compile at build
   (`imageService: "compile"`). The adapter defaults would provision a KV
   namespace and a billable Images binding.
@@ -221,8 +217,8 @@ which it doesn't.
   deploys nothing; `pnpm ship` does.
 - If `astro check` says "The `@astrojs/check` and `typescript` packages are
   required" while both are installed, look at the `@emnapi/*` overrides in
-  `pnpm-workspace.yaml` before anything else: a beta emnapi from rolldown's wasm
-  binding causes it.
+  `pnpm-workspace.yaml` before anything else: a beta emnapi from a wasm binding
+  causes it.
 - Biome skips Markdown, SVG and YAML (`biome.jsonc`); those stay hand-written.
 
 ## Definition of done

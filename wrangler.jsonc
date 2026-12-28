@@ -55,7 +55,7 @@
     // (docs/roadmap.md, D4), so every path runs the Worker first, except the
     // static files, which stay free and unlimited. `!` patterns win over the
     // rest, regardless of order (at most 100 entries). A new file in public/
-    // needs an exclusion here, or it is served through the Worker.
+    // needs an exclusion here (static-files.test.ts).
     //
     // The prerendered 404 needs no exclusion: the adapter serves it from the
     // assets when no route matches.
@@ -67,6 +67,7 @@
       "/*",
       "!/_astro/*",
       "!/robots.txt",
+      "!/llms.txt",
       "!/@*",
       "!/src/*",
       "!/node_modules/*",
