@@ -1,4 +1,7 @@
 ---
+import logo from "@/assets/logo.webp"
+import logo48 from "@/assets/logo-48.webp"
+import logo96 from "@/assets/logo-96.webp"
 /**
  * The club's emblem, the dipper of 1986, from the app
  * (`../mafk-mobie/assets/images/splash-icon.png`, which the app shows on both
@@ -8,30 +11,64 @@
  * service passes images through untouched on rendered pages, so the file is
  * sized here, not at request time.
  */
-import logo from "@/assets/logo.webp"
+import shareEmblem from "@/assets/share-emblem.jpg"
 import AppLinks from "@/components/site/AppLinks.astro"
-import { buttonVariants } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import EmailLink from "@/components/site/EmailLink.astro"
+import SiteHeader from "@/components/site/SiteHeader.astro"
 import BaseLayout from "@/layouts/base.astro"
-import { FALLBACK_MENU, isCurrentEntry, type MenuEntry } from "@/lib/page-tree"
-import { cn } from "@/lib/utils"
+import { APP_STORE_URL, GOOGLE_PLAY_URL } from "@/lib/app-stores"
+import { SITE_ORIGIN } from "@/lib/canonical-host"
+import type { Alternate, SiteLang } from "@/lib/languages"
+import type { MenuEntry } from "@/lib/page-tree"
+import { SITE_FALLBACK_MENU } from "@/lib/site-menu"
+import { type JsonLd, jsonLdGraph, ORGANIZATION_ID, SITE_NAME } from "@/lib/structured-data"
 
 interface Props {
   /** The page's own title; the club's name is appended. */
   title?: string
+  /** The whole title, as it is, in place of `title` and the club's name: the home page's. */
+  fullTitle?: string
   description?: string
   /**
    * From the page tree. Each route loads it; the layout queries nothing. Empty
-   * (a prerendered page, or a failed read) shows FALLBACK_MENU.
+   * (a prerendered page, or a failed read) shows SITE_FALLBACK_MENU.
    */
   menu: MenuEntry[]
   /** For a shared link's preview; see base.astro. */
   image?: string
   type?: "website" | "article"
+  /** The page's language and its other-language versions; see base.astro. */
+  lang?: SiteLang
+  alternates?: readonly Alternate[]
+  /** False on the error pages; see base.astro. */
+  canonical?: boolean
+  /**
+   * The page's own schema.org nodes (lib/structured-data.ts), joined to the
+   * club's in the head's one graph.
+   */
+  jsonLd?: readonly JsonLd[]
 }
 
-const SITE_NAME = "Markaryds Fågelklubb"
+/** The site's public Web Analytics token (Cloudflare: Analytics → Web analytics). */
+const WEB_ANALYTICS_TOKEN = "e2bdfb4ab63544e7a42804b08ae494ed"
 const TAGLINE = "Fågelskådning och naturliv i Markaryds kommun"
+/**
+ * A shared link's picture when the page has no photo: the emblem on white,
+ * 600 px, made from the app's icon (../mafk-mobie/assets/images/icon.png,
+ * transparent corners flattened onto white). Facebook shows a picture only
+ * from 200 px, which the 180 px home-screen icon missed.
+ */
+const SHARE_EMBLEM = new URL(shareEmblem.src, SITE_ORIGIN).href
+// The club and its app's store pages, so search engines read the site and the app as one.
+// The page's own nodes point at it by its @id.
+const ORGANIZATION = {
+  "@type": "Organization",
+  "@id": ORGANIZATION_ID,
+  name: SITE_NAME,
+  url: SITE_ORIGIN,
+  logo: new URL(logo.src, SITE_ORIGIN).href,
+  sameAs: [APP_STORE_URL, GOOGLE_PLAY_URL],
+}
 /**
  * The header's one button (docs/design.md, "Klubben"): joining is what the
  * section is for, so it is the one place the public site spends a filled
@@ -40,8 +77,31 @@ const TAGLINE = "Fågelskådning och naturliv i Markaryds kommun"
  */
 const JOIN_PATH = "/om-foreningen/medlemskap"
 
-const { title, description, menu: loaded, image, type } = Astro.props
-const menu = loaded.length > 0 ? loaded : FALLBACK_MENU
+const {
+  title,
+  fullTitle,
+  description,
+  menu: loaded,
+  image,
+  type,
+  lang = "sv",
+  alternates,
+  canonical,
+  jsonLd = [],
+} = Astro.props
+const menu = loaded.length > 0 ? loaded : SITE_FALLBACK_MENU
+
+/**
+ * On a visitor page (docs/design.md, "Besökare") the header and footer stay
+ * Swedish, so they say so, and a screen reader reads them in Swedish (WCAG
+ * 3.1.2). The skip link is the page's own first words, in its language.
+ */
+const chromeLang = lang === "sv" ? undefined : "sv"
+const SKIP_LINK: Record<SiteLang, string> = {
+  sv: "Gå direkt till innehållet",
+  en: "Skip to content",
+  de: "Zum Inhalt springen",
+}
 
 /**
  * The footer's links (docs/design.md, "Footer"): only routes that live in code,
@@ -74,134 +134,77 @@ const footerGroups = [
     ],
   },
 ]
-const { pathname } = Astro.url
-const current = (entry: MenuEntry) => (isCurrentEntry(entry, pathname) ? "page" : undefined)
 ---
 
-<BaseLayout title={title ? `${title} · ${SITE_NAME}` : SITE_NAME} description={description ?? TAGLINE} image={image} type={type}>
+<BaseLayout
+  publicTheme
+  title={fullTitle ?? (title ? `${title} · ${SITE_NAME}` : SITE_NAME)}
+  description={description ?? TAGLINE}
+  image={image}
+  fallbackImage={SHARE_EMBLEM}
+  type={type}
+  lang={lang}
+  alternates={alternates}
+  canonical={canonical}
+  appBanner
+  jsonLd={jsonLdGraph([ORGANIZATION, ...jsonLd])}
+>
   <a
     href="#innehall"
-    class="bg-background focus:ring-ring sr-only z-10 rounded-md px-4 py-3 focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:ring-2"
+    class="bg-background focus:ring-ring sr-only z-30 rounded-md px-4 py-3 focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:ring-2"
   >
-    Gå direkt till innehållet
+    {SKIP_LINK[lang]}
   </a>
 
   {/* A column the height of the window, so the footer sits at the bottom of a
       short page instead of halfway up it. */}
   <div class="flex min-h-svh flex-col">
-    <header class="relative border-b">
-      <div class="mx-auto flex w-full max-w-[64rem] items-center justify-between gap-6 px-4 py-3 sm:px-6">
-        <div class="flex items-center gap-3">
-          <a href="/" tabindex="-1" aria-hidden="true" class="shrink-0">
-            <img src={logo.src} width={logo.width} height={logo.height} alt="" class="size-11 md:size-12" />
-          </a>
-          <a href="/" class="font-display text-xl leading-tight font-bold md:text-[1.375rem]">{SITE_NAME}</a>
-        </div>
-
-        <div class="flex items-center gap-3 lg:gap-8">
-          {
-            menu.length > 0 && (
-              <nav aria-label="Huvudmeny" class="hidden lg:block">
-                <ul class="flex flex-wrap justify-end gap-x-6 gap-y-2">
-                  {menu.map((entry) => (
-                    <li>
-                      <a
-                        href={entry.href}
-                        aria-current={current(entry)}
-                        class="hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:decoration-primary text-muted-foreground flex min-h-11 items-center font-medium underline-offset-[0.6em] hover:underline aria-[current=page]:underline aria-[current=page]:decoration-2"
-                      >
-                        {entry.title}
-                      </a>
-                    </li>
-                  ))}
-                  <li>
-                    <a
-                      href="/sok"
-                      aria-current={pathname === "/sok" ? "page" : undefined}
-                      class="hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:decoration-primary text-muted-foreground flex min-h-11 items-center font-medium underline-offset-[0.6em] hover:underline aria-[current=page]:underline aria-[current=page]:decoration-2"
-                    >
-                      Sök
-                    </a>
-                  </li>
-                </ul>
-              </nav>
-            )
-          }
-
-          <a href={JOIN_PATH} class={cn(buttonVariants(), "focus-strong hidden h-11 px-4 text-base md:inline-flex")}>Bli medlem</a>
-
-          {
-            menu.length > 0 && (
-              <details class="group lg:hidden">
-                <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-full border px-4 font-medium [&::-webkit-details-marker]:hidden">
-                  <span class="group-open:hidden">Meny</span>
-                  <span class="hidden group-open:inline">Stäng</span>
-                </summary>
-                <nav aria-label="Huvudmeny" class="bg-background absolute inset-x-0 top-full z-20 border-b px-4 pt-2 pb-6 sm:px-6">
-                  <a href={JOIN_PATH} class={cn(buttonVariants(), "focus-strong mt-2 mb-3 flex h-12 w-full text-base md:hidden")}>Bli medlem</a>
-                  <form action="/sok" method="get" role="search" class="mb-2 flex gap-2">
-                    <Input type="search" name="q" aria-label="Sök på webbplatsen" placeholder="En art, en plats, ett år …" className="focus-strong h-12 min-w-0 flex-1 text-base" />
-                    <button type="submit" class={buttonVariants({ variant: "outline", className: "focus-strong h-12 px-4 text-base" })}>Sök</button>
-                  </form>
-                  <ul class="flex flex-col">
-                    {menu.map((entry) => (
-                      <li class="border-b last:border-b-0">
-                        <a href={entry.href} aria-current={current(entry)} class="aria-[current=page]:decoration-primary flex min-h-12 items-center text-lg font-medium underline-offset-[0.4em] aria-[current=page]:underline aria-[current=page]:decoration-2">
-                          {entry.title}
-                        </a>
-                        {entry.children.length > 0 && (
-                          <ul class="flex flex-col pb-3 pl-4">
-                            {entry.children.map((child) => (
-                              <li>
-                                <a href={child.href} aria-current={pathname === child.href ? "page" : undefined} class="text-muted-foreground aria-[current=page]:text-foreground flex min-h-11 items-center">
-                                  {child.title}
-                                </a>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </nav>
-              </details>
-            )
-          }
-        </div>
-      </div>
-    </header>
+    <SiteHeader siteName={SITE_NAME} menu={menu} joinPath={JOIN_PATH} pageLang={lang} />
 
     <main id="innehall" class="flex flex-1 flex-col">
       {/* Full width above the container: the home page's day list. */}
       <slot name="band" />
-      <div class="mx-auto w-full max-w-[64rem] flex-1 px-4 pt-8 pb-16 sm:px-6 md:pt-12 md:pb-24">
+      <div class="mx-auto w-full max-w-page flex-1 px-4 pt-8 pb-16 sm:px-6 md:pt-12 md:pb-24">
         <slot />
       </div>
     </main>
 
-    <footer class="surface-gran">
-      <div class="mx-auto grid w-full max-w-[64rem] grid-cols-2 gap-x-6 gap-y-10 px-4 pt-12 pb-14 sm:gap-x-8 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-20 md:pt-14 md:pb-16">
-        <div class="col-span-2 flex items-start gap-3 md:col-span-1">
-          <img src={logo.src} width={logo.width} height={logo.height} alt="" loading="lazy" class="size-10 shrink-0" />
-          <div class="flex flex-col gap-1 text-sm">
+    <footer class="surface-gran" lang={chromeLang}>
+      <div class="mx-auto grid w-full max-w-page grid-cols-2 gap-x-6 gap-y-10 px-4 pt-12 pb-14 sm:gap-x-8 sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-10 lg:gap-x-20 md:pt-14 md:pb-16">
+        <div class="col-span-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 md:col-span-1 md:content-start">
+          <img
+            src={logo48.src}
+            srcset={`${logo48.src} 48w, ${logo96.src} 96w, ${logo.src} 144w`}
+            sizes="2.5rem"
+            width="40"
+            height="40"
+            alt=""
+            loading="lazy"
+            class="row-span-2 size-10 sm:row-span-5"
+          />
+          <div class="contents text-sm wrap-anywhere">
             <p class="text-foreground font-semibold">{SITE_NAME}</p>
             <p class="text-muted-foreground">{TAGLINE}</p>
-            <p>
-              <a href="mailto:webmaster@markarydsfagelklubb.nu" class="text-muted-foreground hover:text-foreground flex min-h-11 w-fit items-center underline underline-offset-4 md:min-h-8">
-                webmaster@markarydsfagelklubb.nu
-              </a>
+            <p class="max-sm:col-span-2">
+              <EmailLink
+                address="webmaster@markarydsfagelklubb.nu"
+                class="text-muted-foreground hover:text-foreground flex min-h-11 w-fit items-center underline underline-offset-4 md:min-h-8"
+              />
             </p>
-            <AppLinks sentence={false} class="mt-2" />
+            <AppLinks sentence={false} class="mt-2 max-sm:col-span-2" />
+            <p class="type-caption mt-2 max-sm:col-span-2">
+              Besök räknas anonymt med Cloudflare Web Analytics, utan cookies.
+            </p>
           </div>
         </div>
         {
           footerGroups.map((group) => (
-            <nav aria-label={group.title} class="flex flex-col gap-2 text-sm">
-              <h2 class="type-meta text-muted-foreground">{group.title}</h2>
+            <nav aria-label={group.title} class="flex flex-col gap-2 border-t pt-4 text-sm md:border-0 md:pt-0">
+              <h2 class="font-semibold">{group.title}</h2>
               <ul class="flex flex-col">
                 {group.links.map((link) => (
                   <li>
-                    <a href={link.href} class="hover:decoration-primary flex min-h-11 w-fit items-center underline-offset-4 hover:underline md:min-h-8">
+                    <a href={link.href} class="hover:decoration-primary text-muted-foreground hover:text-foreground flex min-h-11 w-fit items-center underline-offset-4 hover:underline md:min-h-8">
                       {link.label}
                     </a>
                   </li>
@@ -213,4 +216,14 @@ const current = (entry: MenuEntry) => (isCurrentEntry(entry, pathname) ? "page" 
       </div>
     </footer>
   </div>
+
+  {/* Cloudflare Web Analytics, public pages only (the admin uses admin.astro):
+      cookieless, and the footer says so. The CSP allows its script and
+      report origins (security-headers.ts and public/_headers). */}
+  <script
+    is:inline
+    defer
+    src="https://static.cloudflareinsights.com/beacon.min.js"
+    data-cf-beacon={JSON.stringify({ token: WEB_ANALYTICS_TOKEN })}
+  ></script>
 </BaseLayout>

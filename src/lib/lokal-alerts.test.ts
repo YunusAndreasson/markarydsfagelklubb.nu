@@ -7,8 +7,8 @@ import {
   homeLokalId,
   type LarmPoint,
   type LokalPoint,
-  lokalActivity,
   nearBox,
+  withLokalActivity,
 } from "./lokal-alerts"
 
 /** Hualtet, one of the club's real lokaler. */
@@ -18,6 +18,18 @@ const HUALTET: LokalPoint = { id: 12, latitude: 56.489737, longitude: 13.631756 
 const FAR: LokalPoint = { id: 13, latitude: 56.489737 + 2 / 111.32, longitude: 13.631756 }
 
 const ALL = [HUALTET, FAR]
+
+const lokalActivity = (
+  lokal: LokalPoint,
+  alerts: readonly LarmPoint[],
+  locations: readonly LokalPoint[],
+  now: Date
+) => {
+  const result = withLokalActivity(locations, alerts, now).find((item) => item.id === lokal.id)
+  if (!result) throw new Error("Missing test location")
+  const { alertCount, lastAlertAt, active, recentSpecies } = result
+  return { alertCount, lastAlertAt, active, recentSpecies }
+}
 
 /** Metres north of Hualtet, which keeps the arithmetic obvious. */
 const north = (metres: number, rest: Partial<LarmPoint> = {}): LarmPoint => ({
@@ -129,7 +141,34 @@ describe("lokalActivity", () => {
       alertCount: 0,
       lastAlertAt: null,
       active: false,
+      recentSpecies: [],
     })
+  })
+
+  it("names the birds larmed from it lately, newest first, each once", () => {
+    const bird = (sentAt: string, name: string, metres = 0, scientific = "Aves") =>
+      north(metres, {
+        sent_at: sentAt,
+        species_id: 1,
+        species: { swedish_name: name, scientific_name: scientific },
+      })
+    const activity = lokalActivity(
+      HUALTET,
+      [
+        bird("2026-09-19T08:00:00+00:00", "Blåmes"),
+        bird("2026-09-18T08:00:00+00:00", "Kungsfiskare"),
+        bird("2026-09-17T08:00:00+00:00", "Blåmes"),
+        // Near, not at: it belongs to the "I närheten" list, not to this line.
+        bird("2026-09-19T09:00:00+00:00", "Storskrake", 2_000),
+        // The app's "Övrigt (ej fågel)" has no scientific name.
+        bird("2026-09-19T10:00:00+00:00", "Övrigt (ej fågel)", 0, ""),
+        // Outside the fortnight.
+        bird("2026-08-01T08:00:00+00:00", "Sädgås"),
+      ],
+      ALL,
+      now
+    )
+    expect(activity.recentSpecies).toEqual(["Blåmes", "Kungsfiskare"])
   })
 
   it("never returns a coordinate, whatever it was given", () => {
@@ -137,7 +176,12 @@ describe("lokalActivity", () => {
     const published = JSON.stringify(activity)
     expect(published).not.toContain("56.4")
     expect(published).not.toContain("13.6")
-    expect(Object.keys(activity).sort()).toEqual(["active", "alertCount", "lastAlertAt"])
+    expect(Object.keys(activity).sort()).toEqual([
+      "active",
+      "alertCount",
+      "lastAlertAt",
+      "recentSpecies",
+    ])
   })
 })
 

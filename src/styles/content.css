@@ -7,7 +7,7 @@
   .content {
     font-size: 1rem;
     line-height: 1.65;
-    max-width: 38rem;
+    max-width: var(--track-text);
     overflow-wrap: break-word;
   }
 
@@ -30,9 +30,9 @@
     font-weight: 700;
     text-wrap: balance;
   }
+  /* A body's h2 is the page's section heading (`type-section`). */
   .content h2 {
-    font-size: 1.75rem;
-    line-height: 1.15;
+    @apply type-section;
     margin-top: 1.6em;
   }
   .content h3 {
@@ -78,7 +78,7 @@
 
   .content ul,
   .content ol {
-    padding-left: 1.5em;
+    padding-inline-start: 1.5em;
   }
   .content ul {
     list-style: disc outside;
@@ -94,7 +94,7 @@
   }
 
   .content blockquote {
-    padding-left: 1.5em;
+    padding-inline-start: 1.5em;
     color: var(--muted-foreground);
   }
 
@@ -121,6 +121,20 @@
   }
 
   /*
+   * A photo is a link to its largest file (lib/article-body.ts, `linkPhotos`), which
+   * the viewer opens (docs/design.md, "Lupen"). Not a text link: no colour or
+   * underline, the photo's own width, and a zoom cursor as the only sign.
+   */
+  .content a.photo {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    text-decoration: none;
+    border-radius: 4px;
+    cursor: zoom-in;
+  }
+
+  /*
    * A photo and its caption. The caption belongs to the photo, not to the
    * text: tight under it, in the meta size and Blyerts, so a photo credit never
    * reads as a paragraph of the article. The figure takes the image's space
@@ -140,37 +154,44 @@
     margin-bottom: 0;
   }
   .content figcaption {
+    @apply type-caption;
     contain: inline-size;
     margin-top: 0.625rem;
-    font-size: 0.875rem;
-    line-height: 1.45;
-    color: var(--muted-foreground);
-    text-wrap: pretty;
   }
 
   /*
    * Photos in a row become a contact sheet (lib/article-body.ts wraps them at
-   * render). Two across from 40rem, whatever their originals' widths, each whole
+   * render, docs/design.md "Kontaktark"). Two to a row from 40rem, each whole
    * rather than cropped, since members' photos of a bird in flight lose the
-   * bird. The editor never gets the wrapper, so writing stays one column.
+   * bird. Each cell grows by its photo's width over height (`--ratio`), so a
+   * row's photos come out the same height and their captions start level. A
+   * last photo alone keeps half the column. The editor never gets the wrapper,
+   * so writing stays one column.
    */
-  .content-gallery {
+  .content-gallery,
+  .gallery-row {
     display: grid;
     gap: 1.25rem;
-    align-items: start;
+  }
+  .content-gallery {
     margin-top: 1.5em;
     margin-bottom: 1.5em;
   }
   @media (min-width: 40rem) {
-    .content-gallery {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .gallery-row {
+      display: flex;
+      align-items: flex-start;
+    }
+    .gallery-cell {
+      flex: var(--ratio, 1.5) 1 0%;
+      min-width: 0;
+    }
+    .gallery-cell:only-child {
+      flex: 0 1 calc(50% - 0.625rem);
     }
   }
   .content-gallery figure,
-  .content-gallery > img {
-    width: 100%;
-    margin: 0;
-  }
+  .content-gallery a.photo,
   .content-gallery img {
     width: 100%;
     margin: 0;
@@ -190,7 +211,7 @@
   .content td {
     padding: 0.5em 1em 0.5em 0;
     border-bottom: 1px solid var(--border);
-    text-align: left;
+    text-align: start;
     vertical-align: top;
   }
   .content th {
@@ -222,12 +243,10 @@
     max-width: none;
   }
   .content-register > h2 {
+    @apply type-label;
     font-family: inherit;
-    font-size: 0.875rem;
-    line-height: 1.4;
-    font-weight: 500;
     letter-spacing: 0;
-    color: var(--muted-foreground);
+    text-wrap: balance;
     margin-top: 2.5rem;
   }
   .content-register > h2 + * {
@@ -240,7 +259,8 @@
   @media (min-width: 48rem) {
     .content-register {
       display: grid;
-      grid-template-columns: 7rem minmax(0, 38rem);
+      grid-template-columns: var(--track-margin) minmax(0, var(--track-text));
+      align-items: baseline;
     }
     .content-register > * {
       grid-column: 2;
@@ -249,8 +269,7 @@
        top margin to start level; grid items don't collapse margins. */
     .content-register > h2 {
       grid-column: 1;
-      padding-top: 0.2rem;
-      padding-right: 1rem;
+      padding-inline-end: 1rem;
     }
     .content-register > h2,
     .content-register > h2 + * {

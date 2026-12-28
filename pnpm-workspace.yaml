@@ -8,11 +8,17 @@ allowBuilds:
   sharp: true
   workerd: true
 
-# rolldown 1.3's wasm32 binding pins @emnapi/core and @emnapi/runtime to
-# 2.0.0-beta.2. pnpm then resolves @astrojs/check's @emnapi/runtime peer to that
-# beta while its @emnapi/core stays 1.x, and `astro check` crashes on exit
-# ("this.bridge.deleteEnv is not a function"). Keep the pair on one stable
-# release; drop this once rolldown's binding ships against a stable emnapi 2.
+# Two wasm bindings in Astro's own packages pin @emnapi/core and @emnapi/runtime
+# to a 2.0.0 beta (rolldown's did too, until 1.4). When pnpm resolved
+# @astrojs/check's @emnapi/runtime peer to that beta while its @emnapi/core
+# stayed 1.x, `astro check` crashed on exit ("this.bridge.deleteEnv is not a
+# function"). Keep the pair on one stable release; drop this once no binding in
+# the lockfile asks for a beta.
 overrides:
   '@emnapi/core': 1.11.3
   '@emnapi/runtime': 1.11.3
+  # Security fixes that exist only a major above what svgo 4.1 (through Astro)
+  # asks for; css-select 7 brings the patched domutils 4.1. Drop both once svgo's
+  # own ranges reach css-what 8.1.
+  svgo>css-select: ^7.0.0
+  svgo>css-what: ^8.1.0

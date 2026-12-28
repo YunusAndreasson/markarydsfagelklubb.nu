@@ -1,10 +1,13 @@
 ---
 export const prerender = false
 
+import Body from "@/components/site/Body.astro"
+import PageHeader from "@/components/site/PageHeader.astro"
+import Section from "@/components/site/Section.astro"
+import SubpageList from "@/components/site/SubpageList.astro"
 import SiteLayout from "@/layouts/site.astro"
-import { renderBody } from "@/lib/article-body"
-import { resolvePath } from "@/lib/page-tree"
-import { loadNavigation, loadPageBody, type PublicPageRow } from "@/lib/public-content"
+import { hrefOf } from "@/lib/page-tree"
+import { loadPublicPageAtPath, type PublicPageRow } from "@/lib/public-content"
 import { isValidSlug, RESERVED_TOP_LEVEL_SLUGS } from "@/lib/slug"
 
 // Pages at their WordPress paths (docs/roadmap.md, D6), found in the page tree.
@@ -22,44 +25,28 @@ if (
   return new Response(null, { status: 404 })
 }
 
-const navigation = await loadNavigation(db)
-const node = resolvePath(navigation.tree, segments)
-if (!node) return new Response(null, { status: 404 })
-
-const page = await loadPageBody(db, node.id)
-if (page === "error") return new Response(null, { status: 500 })
-if (!page) return new Response(null, { status: 404 })
+const content = await loadPublicPageAtPath(db, segments)
+if (content === "unavailable") return new Response(null, { status: 503 })
+if (content === "error") return new Response(null, { status: 500 })
+if (!content) return new Response(null, { status: 404 })
+const { navigation, node, page } = content
 
 // A section page lists what's in it.
 const children = node.children as (typeof node & Pick<PublicPageRow, "description">)[]
 ---
 
 <SiteLayout title={page.title} description={page.description || undefined} menu={navigation.menu}>
-  <article class="flex flex-col gap-8 md:pl-[7rem]">
-    <header class="flex flex-col gap-4">
-      <h1 class="type-title">{page.title}</h1>
-      {page.description && <p class="type-ingress text-muted-foreground max-w-[38rem]">{page.description}</p>}
-    </header>
-    {page.body_html && <div class="content" set:html={renderBody(page.body_html)} />}
+  <article class="page-stack">
+    <PageHeader title={page.title} ingress={page.description} />
+    {page.body_html && <Body html={page.body_html} class="at-text" />}
 
     {
       children.length > 0 && (
-        <section aria-labelledby="avsnitt" class="flex max-w-[38rem] flex-col gap-4">
-          <h2 id="avsnitt" class="type-meta text-muted-foreground">Här hittar du</h2>
-          {/* The list Klubben uses for its pages (src/pages/om-foreningen/index.astro):
-              each title in ink, green only on hover, its description under it.
-              A column of green underlined links read as a sitemap. */}
-          <ul class="flex flex-col gap-5">
-            {children.map((child) => (
-              <li class="flex flex-col gap-0.5">
-                <a href={child.kind === "link" ? (child.link_url ?? "/") : child.path} class="type-item decoration-primary w-fit underline-offset-4 hover:underline">
-                  {child.title}
-                </a>
-                {child.description && <p class="text-muted-foreground leading-relaxed">{child.description}</p>}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Section id="avsnitt" title="Här hittar du">
+          <SubpageList
+            pages={children.map((child) => ({ href: hrefOf(child), title: child.title, description: child.description }))}
+          />
+        </Section>
       )
     }
   </article>

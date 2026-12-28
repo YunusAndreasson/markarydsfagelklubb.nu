@@ -1,0 +1,17 @@
+---
+import { ArrowRight } from "lucide-react"
+
+interface Props {
+  href: string
+}
+
+const { href } = Astro.props
+---
+
+<a href={href} class="action-link group/more gap-1.5">
+  <slot />
+  <ArrowRight
+    aria-hidden="true"
+    className="size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover/more:translate-x-0.5 motion-safe:group-focus-visible/more:translate-x-0.5"
+  />
+</a>

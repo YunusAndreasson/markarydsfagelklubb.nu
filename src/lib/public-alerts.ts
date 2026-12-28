@@ -8,7 +8,7 @@ import {
 import { type AlertCursor, newerThan, olderThan } from "./alert-keyset"
 import { observerIndex, observerName } from "./alert-observer"
 import type { PhotoTransform } from "./alert-photo"
-import { coarsePlace } from "./alert-place"
+import { publicPlace } from "./alert-place"
 import {
   buildLokaler,
   byName,
@@ -17,7 +17,8 @@ import {
   type LokalRow,
   type LokalSummary,
 } from "./lokal"
-import { classifyForLokal, type LarmPoint, lokalActivity, nearBox } from "./lokal-alerts"
+import { classifyForLokal, type LarmPoint, nearBox, withLokalActivity } from "./lokal-alerts"
+import type { AppSpecies } from "./species"
 import { type AlertsBackend, openAlertsBackend } from "./supabase-secret"
 
 /**
@@ -121,7 +122,13 @@ async function loadObservers(backend: AlertsBackend): Promise<LarmResult<Map<str
   return { ok: true, value: observerIndex(data) }
 }
 
-type Context = { hidden: string[]; locations: LokalRow[]; observers: Map<string, string> }
+type Context = {
+  hidden: string[]
+  locations: LokalRow[]
+  /** The same rows with their slugs, built once, for the place's link. */
+  lokaler: Lokal[]
+  observers: Map<string, string>
+}
 
 async function loadContext(backend: AlertsBackend): Promise<LarmResult<Context>> {
   const [hidden, locations, observers] = await Promise.all([
@@ -132,14 +139,19 @@ async function loadContext(backend: AlertsBackend): Promise<LarmResult<Context>>
   if (!hidden.ok || !locations.ok || !observers.ok) return failed
   return {
     ok: true,
-    value: { hidden: hidden.value, locations: locations.value, observers: observers.value },
+    value: {
+      hidden: hidden.value,
+      locations: locations.value,
+      lokaler: buildLokaler(locations.value),
+      observers: observers.value,
+    },
   }
 }
 
 function publish(row: AlertRow, context: Context): PublicAlert {
   return toPublicAlert(
     row,
-    coarsePlace(row, context.locations),
+    publicPlace(row, context.lokaler),
     observerName(row.observer_user_id, context.observers)
   )
 }
@@ -148,6 +160,8 @@ function publish(row: AlertRow, context: Context): PublicAlert {
 const notIn = (ids: readonly string[]) => `(${ids.join(",")})`
 
 export type AlertPage = {
+  /** First omitted row in the direction of the read. */
+  nextObservedAt: string | null
   alerts: PublicAlert[]
   /** Cursor for the next, older page, if there is one. */
   older: AlertCursor | null
@@ -164,21 +178,29 @@ const cursorOf = (alert: PublicAlert): AlertCursor => ({
  * A page of larm, newest first. `before` pages towards older larm, `after`
  * back towards newer ones — the same shape as `listPublishedArticles`.
  */
-export async function listPublicAlerts(options: {
+type AlertPageOptions = {
   limit: number
   before?: AlertCursor | null
   after?: AlertCursor | null
-}): Promise<LarmResult<AlertPage>> {
-  const { limit, before, after } = options
+}
+
+export async function listPublicAlerts(options: AlertPageOptions): Promise<LarmResult<AlertPage>> {
   const backend = open()
   if (!backend.ok) return failed
   const context = await loadContext(backend.value)
   if (!context.ok) return failed
+  return readAlertPage(backend.value, context.value, options)
+}
 
+async function readAlertPage(
+  backend: AlertsBackend,
+  context: Context,
+  { limit, before, after }: AlertPageOptions
+): Promise<LarmResult<AlertPage>> {
   // Paging back towards newer larm reads ascending, then flips.
   const ascending = Boolean(after && !before)
-  let query = backend.value.db.from("alerts").select(ALERT_SELECT)
-  if (context.value.hidden.length > 0) query = query.not("id", "in", notIn(context.value.hidden))
+  let query = backend.db.from("alerts").select(ALERT_SELECT)
+  if (context.hidden.length > 0) query = query.not("id", "in", notIn(context.hidden))
   if (before) query = query.or(olderThan(before))
   else if (after) query = query.or(newerThan(after))
 
@@ -192,8 +214,9 @@ export async function listPublicAlerts(options: {
     return failed
   }
 
-  const hasMore = data.length > limit
-  const rows = data.slice(0, limit).map((row) => publish(row, context.value))
+  const next = data[limit]
+  const hasMore = next !== undefined
+  const rows = data.slice(0, limit).map((row) => publish(row, context))
   const alerts = ascending ? rows.reverse() : rows
   const first = alerts[0]
   const last = alerts.at(-1)
@@ -201,14 +224,18 @@ export async function listPublicAlerts(options: {
     ok: true,
     value: {
       alerts,
+      nextObservedAt: next?.observed_at ?? next?.sent_at ?? null,
       older: (ascending ? Boolean(after) : hasMore) && last ? cursorOf(last) : null,
       newer: (ascending ? hasMore : Boolean(before)) && first ? cursorOf(first) : null,
     },
   }
 }
 
-/** One larm, or null when it doesn't exist or has been hidden. */
-export async function loadPublicAlert(id: string): Promise<LarmResult<PublicAlert | null>> {
+/** One visible larm and the recent alerts shown alongside it, using one visibility snapshot. */
+export async function loadPublicAlertDetail(
+  id: string,
+  recentLimit: number
+): Promise<LarmResult<{ alert: PublicAlert; recent: PublicAlert[] } | null>> {
   const backend = open()
   if (!backend.ok) return failed
   const context = await loadContext(backend.value)
@@ -216,7 +243,21 @@ export async function loadPublicAlert(id: string): Promise<LarmResult<PublicAler
   // A hidden larm is indistinguishable from one that never existed.
   if (context.value.hidden.includes(id)) return { ok: true, value: null }
 
-  const { data, error } = await backend.value.db
+  const [alert, recent] = await Promise.all([
+    readAlert(backend.value, context.value, id),
+    readAlertPage(backend.value, context.value, { limit: recentLimit }),
+  ])
+  if (!alert.ok) return failed
+  if (!alert.value) return { ok: true, value: null }
+  return { ok: true, value: { alert: alert.value, recent: recent.ok ? recent.value.alerts : [] } }
+}
+
+async function readAlert(
+  backend: AlertsBackend,
+  context: Context,
+  id: string
+): Promise<LarmResult<PublicAlert | null>> {
+  const { data, error } = await backend.db
     .from("alerts")
     .select(ALERT_SELECT)
     .eq("id", id)
@@ -226,7 +267,7 @@ export async function loadPublicAlert(id: string): Promise<LarmResult<PublicAler
     console.error(`mafk-web: load larm failed — ${error.message}`)
     return failed
   }
-  return { ok: true, value: data ? publish(data, context.value) : null }
+  return { ok: true, value: data ? publish(data, context) : null }
 }
 
 /**
@@ -314,8 +355,12 @@ export async function openAlertPhoto(
 const MAX_SWEEP_PAGES = 10
 const SWEEP_PAGE_SIZE = 1000
 
-/** The lean row the map's tally needs: no species, no observer, no photo. */
-const LARM_POINT_SELECT = "id, sent_at, observed_at, latitude, longitude, location_id"
+/**
+ * The lean row the map's tally needs: no observer, no photo. The species name
+ * is for the map's "Nyss:" line on an active lokal.
+ */
+const LARM_POINT_SELECT =
+  "id, sent_at, observed_at, latitude, longitude, location_id, species_id, species:species(swedish_name, scientific_name)"
 
 type SweptPoint = LarmPoint & { id: string; observed_at: string | null }
 
@@ -331,6 +376,8 @@ type SweepOptions = {
    * coordinate (see `lokal-alerts.ts`).
    */
   locationId?: number | null
+  /** Only larm of this species (`species.id`), for a species page. */
+  speciesId?: number | null
 }
 
 /**
@@ -358,6 +405,9 @@ async function sweepAlerts<T extends { id: string; sent_at: string; observed_at:
         .lte("latitude", options.box.maxLat)
         .gte("longitude", options.box.minLng)
         .lte("longitude", options.box.maxLng)
+    }
+    if (options.speciesId !== null && options.speciesId !== undefined) {
+      query = query.eq("species_id", options.speciesId)
     }
     if (cursor) query = query.or(olderThan(cursor))
 
@@ -430,21 +480,27 @@ export async function listPublicLokaler(
   const backend = open()
   if (!backend.ok) return failed
 
-  const hidden = await loadHiddenIds(backend.value)
-  if (!hidden.ok) return failed
   const [locations, points] = await Promise.all([
     loadLocations(backend.value),
-    sweepAlerts<SweptPoint>(backend.value, LARM_POINT_SELECT, hidden.value),
+    loadHiddenIds(backend.value).then((hidden) =>
+      hidden.ok ? sweepAlerts<SweptPoint>(backend.value, LARM_POINT_SELECT, hidden.value) : failed
+    ),
   ])
   if (!locations.ok || !points.ok) return failed
 
   // Every larm is assigned to one lokal at most, so the tallies partition the
   // log instead of counting the same evening at three neighbouring lokaler.
   const all = buildLokaler(locations.value)
-  const lokaler = all
-    .map((lokal) => ({ ...lokal, ...lokalActivity(lokal, points.value, all, now) }))
-    .sort(byName)
+  const lokaler = withLokalActivity(all, points.value, now).sort(byName)
   return { ok: true, value: lokaler }
+}
+
+/** The directory alone, for pages that only need names and links. */
+export async function listPublicLokalDirectory(): Promise<LarmResult<Lokal[]>> {
+  const backend = open()
+  if (!backend.ok) return failed
+  const locations = await loadLocations(backend.value)
+  return locations.ok ? { ok: true, value: buildLokaler(locations.value).sort(byName) } : failed
 }
 
 export type PublicLokal = {
@@ -453,8 +509,17 @@ export type PublicLokal = {
   at: PublicAlert[]
   /** The rest of the three-kilometre band — the larm the feed labels "Nära …". */
   near: PublicAlert[]
-  /** Every lokal's id, address and name, for links between them. No member data. */
-  directory: { id: number; slug: string; name: string }[]
+  /**
+   * Every lokal's id, address, name and position: for links between them, and
+   * to place Artportalen's reports at the nearest one. No member data.
+   */
+  directory: {
+    id: number
+    slug: string
+    name: string
+    latitude: number | null
+    longitude: number | null
+  }[]
 }
 
 /** One lokal with its larm, or null when no lokal has that slug. */
@@ -464,7 +529,7 @@ export async function loadPublicLokal(slug: string): Promise<LarmResult<PublicLo
   const context = await loadContext(backend.value)
   if (!context.ok) return failed
 
-  const lokaler = buildLokaler(context.value.locations)
+  const { lokaler } = context.value
   const lokal = findLokal(slug, lokaler)
   if (!lokal) return { ok: true, value: null }
 
@@ -481,14 +546,137 @@ export async function loadPublicLokal(slug: string): Promise<LarmResult<PublicLo
     if (relation === "elsewhere") continue
     ;(relation === "at" ? at : near).push(publish(row, context.value))
   }
-  const newestFirst = (a: PublicAlert, b: PublicAlert) => (a.observedAt < b.observedAt ? 1 : -1)
+  // Ties by id, so two larm from the same minute keep one order between renders.
+  const newestFirst = (a: PublicAlert, b: PublicAlert) =>
+    b.observedAt.localeCompare(a.observedAt) || b.id.localeCompare(a.id)
   return {
     ok: true,
     value: {
       lokal,
       at: at.sort(newestFirst),
       near: near.sort(newestFirst),
-      directory: lokaler.map(({ id, slug: address, name }) => ({ id, slug: address, name })),
+      directory: lokaler.map(({ id, slug: address, name, latitude, longitude }) => ({
+        id,
+        slug: address,
+        name,
+        latitude,
+        longitude,
+      })),
     },
   }
+}
+
+/** The lean row a species tally needs: which bird, and when. */
+const SPECIES_TALLY_SELECT = "id, sent_at, observed_at, species_id"
+
+type SpeciesTallyRow = {
+  id: string
+  sent_at: string
+  observed_at: string | null
+  species_id: number | null
+}
+
+/**
+ * The app's species list, with how many visible larm each has and when the
+ * last one was — what `/arter` needs to decide which birds get a page
+ * (`species.ts`). Reference data and a tally; no member data.
+ *
+ * `public.species` is readable only by `authenticated`, so it comes through
+ * the secret backend like the larm themselves.
+ */
+export async function listPublicSpecies(): Promise<LarmResult<AppSpecies[]>> {
+  const backend = open()
+  if (!backend.ok) return failed
+
+  const [species, tally] = await Promise.all([
+    backend.value.db
+      .from("species")
+      .select("id, swedish_name, scientific_name, rarity")
+      .limit(REFERENCE_LIMIT),
+    loadHiddenIds(backend.value).then((hidden) =>
+      hidden.ok
+        ? sweepAlerts<SpeciesTallyRow>(backend.value, SPECIES_TALLY_SELECT, hidden.value)
+        : failed
+    ),
+  ])
+  if (species.error) {
+    console.error(`mafk-web: load species failed — ${species.error.message}`)
+    return failed
+  }
+  if (!tally.ok) return failed
+  if (species.data.length === REFERENCE_LIMIT) {
+    console.error("mafk-web: species hit the row cap; the species read needs paging")
+  }
+
+  const counts = new Map<number, { count: number; last: string }>()
+  for (const row of tally.value) {
+    if (row.species_id === null) continue
+    const when = row.observed_at ?? row.sent_at
+    const seen = counts.get(row.species_id)
+    counts.set(row.species_id, {
+      count: (seen?.count ?? 0) + 1,
+      last: seen && seen.last > when ? seen.last : when,
+    })
+  }
+  return {
+    ok: true,
+    value: species.data.map((row) => ({
+      id: row.id,
+      name: row.swedish_name,
+      sci: row.scientific_name,
+      rarity: row.rarity,
+      alertCount: counts.get(row.id)?.count ?? 0,
+      lastAlertAt: counts.get(row.id)?.last ?? null,
+    })),
+  }
+}
+
+/** A species on the club's list and its prefix, nothing else. */
+export type SpeciesRarity = { name: string; sci: string; rarity: number | null }
+
+/**
+ * The club's prefix for every species on its list, for the home page's
+ * "I backspegeln", which joins it to Artportalen's past sightings. One select:
+ * no larm sweep, unlike {@link listPublicSpecies}, since the home page reads it
+ * on every request. Reference data, no member data.
+ */
+export async function listSpeciesRarity(): Promise<LarmResult<SpeciesRarity[]>> {
+  const backend = open()
+  if (!backend.ok) return failed
+  const species = await backend.value.db
+    .from("species")
+    .select("swedish_name, scientific_name, rarity")
+    .limit(REFERENCE_LIMIT)
+  if (species.error) {
+    console.error(`mafk-web: load species rarity failed — ${species.error.message}`)
+    return failed
+  }
+  if (species.data.length === REFERENCE_LIMIT) {
+    console.error("mafk-web: species hit the row cap; the species read needs paging")
+  }
+  return {
+    ok: true,
+    value: species.data.map((row) => ({
+      name: row.swedish_name,
+      sci: row.scientific_name,
+      rarity: row.rarity,
+    })),
+  }
+}
+
+/**
+ * Every visible larm of one species, newest first, as public DTOs — a species
+ * page's list, prints and map. `publish()` applies the place ladder as
+ * everywhere, so a protected species carries no position.
+ */
+export async function listSpeciesAlerts(speciesId: number): Promise<LarmResult<PublicAlert[]>> {
+  const backend = open()
+  if (!backend.ok) return failed
+  const context = await loadContext(backend.value)
+  if (!context.ok) return failed
+  const rows = await sweepAlerts<AlertRow>(backend.value, ALERT_SELECT, context.value.hidden, {
+    speciesId,
+  })
+  if (!rows.ok) return failed
+  return { ok: true, value: rows.value.map((row) => publish(row, context.value)) }
 }

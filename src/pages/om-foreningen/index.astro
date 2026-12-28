@@ -1,11 +1,18 @@
 ---
 export const prerender = false
 
+import Aside from "@/components/site/Aside.astro"
+import AsideNote from "@/components/site/AsideNote.astro"
+import Body from "@/components/site/Body.astro"
+import PageHeader from "@/components/site/PageHeader.astro"
+import SubpageList from "@/components/site/SubpageList.astro"
+import { buttonVariants } from "@/components/ui/button"
 import SiteLayout from "@/layouts/site.astro"
-import { renderBody } from "@/lib/article-body"
+import { DIPPER_PHOTO } from "@/lib/dipper-photo"
 import { loadMembership } from "@/lib/membership"
-import { resolvePath } from "@/lib/page-tree"
-import { loadNavigation, loadPageBody, type PublicPageRow } from "@/lib/public-content"
+import { hrefOf } from "@/lib/page-tree"
+import { loadPublicPageAtPath, type PublicPageRow } from "@/lib/public-content"
+import { cn } from "@/lib/utils"
 
 // Klubben, for someone who might join (docs/design.md, "Klubben"): who the
 // club is, what membership costs, how the club meets, then the section's other
@@ -13,90 +20,81 @@ import { loadNavigation, loadPageBody, type PublicPageRow } from "@/lib/public-c
 // The text is the page's body in /admin, where each "## Rubrik" becomes the
 // word in the margin (`.content-register`); the fee line comes from
 // membership_settings, so it changes when the fee does.
-const DIPPER =
-  "https://zgnmajovyqibgxlcomvb.supabase.co/storage/v1/object/public/site-media/2025/10/93398403-259e-5fed-b5f8-6d82268fbbfa"
 
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 
-const [navigation, membership] = await Promise.all([loadNavigation(db), loadMembership(db)])
-const node = resolvePath(navigation.tree, ["om-foreningen"])
-if (!node) return new Response(null, { status: 404 })
-
-const page = await loadPageBody(db, node.id)
-if (page === "error") return new Response(null, { status: 500 })
-if (!page) return new Response(null, { status: 404 })
+const [content, membership] = await Promise.all([
+  loadPublicPageAtPath(db, ["om-foreningen"]),
+  loadMembership(db),
+])
+if (content === "unavailable") return new Response(null, { status: 503 })
+if (content === "error") return new Response(null, { status: 500 })
+if (!content) return new Response(null, { status: 404 })
+const { navigation, node, page } = content
 
 const children = node.children as (typeof node & Pick<PublicPageRow, "description">)[]
 const joinHref =
   children.find((child) => child.slug === "medlemskap")?.path ?? "/om-foreningen/medlemskap"
-const hrefOf = (child: (typeof children)[number]) =>
-  child.kind === "link" ? (child.link_url ?? "/") : child.path
 ---
 
 <SiteLayout title={page.title} description={page.description || undefined} menu={navigation.menu}>
-  <article class="flex flex-col gap-12">
-    <header class="flex flex-col gap-4 md:pl-[7rem]">
-      <h1 class="type-title">{page.title}</h1>
-      {page.description && <p class="type-ingress text-muted-foreground max-w-[38rem]">{page.description}</p>}
-    </header>
+  <article class="page-stack">
+    <PageHeader title={page.title} ingress={page.description} />
 
     {/* The club's emblem bird, in its own water: who the club is, before a word
         about fees. From the article "Strömstarens ankomst". */}
     <figure class="-mx-4 flex flex-col gap-2 sm:mx-0">
       <img
-        src={`${DIPPER}/960.webp`}
-        srcset={`${DIPPER}/480.webp 480w, ${DIPPER}/960.webp 960w, ${DIPPER}/1600.webp 1600w`}
-        sizes="(min-width: 64rem) 61rem, 100vw"
-        width="1657"
-        height="1105"
+        src={DIPPER_PHOTO.src}
+        srcset={DIPPER_PHOTO.srcset}
+        sizes="(min-width: 72rem) 69rem, 100vw"
+        width={DIPPER_PHOTO.width}
+        height={DIPPER_PHOTO.height}
         alt="En strömstare på en mossig sten vid forsande vatten."
         fetchpriority="high"
         class="bg-muted aspect-3/2 w-full object-cover sm:rounded-[4px] md:aspect-2/1"
       />
-      <figcaption class="type-meta text-muted-foreground px-4 sm:px-0 md:pl-[7rem]">
-        Strömstaren, klubbens emblemfågel sedan 1986. Foto: Lars-Erik Andréasson.
+      <figcaption class="type-caption at-text px-4 sm:px-0">
+        Strömstaren, klubbens emblemfågel sedan 1986. Foto: {DIPPER_PHOTO.photographer}.
       </figcaption>
     </figure>
 
-    {
-      membership && (
-        <section aria-labelledby="bli-medlem" class="grid gap-y-1 md:grid-cols-[7rem_minmax(0,38rem)]">
-          <h2 id="bli-medlem" class="type-meta text-muted-foreground md:pt-[0.3rem] md:pr-4">
-            Bli medlem
-          </h2>
-          <div class="flex flex-col gap-1">
-            <p class="text-lg leading-relaxed text-pretty">
-              Det kostar {membership.fee_adult} kr om året, och {membership.fee_youth} kr om du är{" "}
-              {membership.youth_max_age} år eller yngre. Som medlem får du programbladet Cinclus och
-              stöttar klubbens fågelskydd.
-            </p>
-            <a href={joinHref} class="link flex min-h-11 w-fit items-center font-medium">
-              Så blir du medlem
-            </a>
-          </div>
-        </section>
-      )
-    }
-
-    {page.body_html && <div class="content content-register" set:html={renderBody(page.body_html)} />}
+    {/* The text, with the membership note beside it in the outer margin
+        (docs/design.md, "Uppslaget"): in view while a newcomer reads about the
+        club, which is the "newcomers first" decision put into the layout. On a
+        phone the note comes first, under the photo, as the fee line did. */}
+    <div class="spread gap-y-10">
+      {page.body_html && <Body html={page.body_html} class="in-wide content-register" />}
+      {
+        membership && (
+          <Aside label="Bli medlem">
+            <AsideNote label="Bli medlem">
+              <p class="text-balance">
+                {membership.fee_adult} kr om året, {membership.fee_youth} kr om du är {membership.youth_max_age} år
+                eller yngre.
+              </p>
+              <p class="text-muted-foreground text-base">
+                Som medlem får du programbladet Cinclus och stöttar fågelskyddet i kommunen.
+              </p>
+              <a href={joinHref} class={cn(buttonVariants(), "focus-strong mt-3 h-11 w-fit px-5 text-base")}>
+                Så blir du medlem
+              </a>
+            </AsideNote>
+          </Aside>
+        )
+      }
+    </div>
 
     {
       children.length > 0 && (
-        <section aria-labelledby="mer" class="grid gap-y-3 md:grid-cols-[7rem_minmax(0,38rem)]">
-          <h2 id="mer" class="type-meta text-muted-foreground md:pt-[0.35rem] md:pr-4">
+        <section aria-labelledby="mer" class="margined gap-y-3">
+          <h2 id="mer" class="type-label md:pr-4">
             Mer om klubben
           </h2>
-          <ul class="flex flex-col gap-5">
-            {children.map((child) => (
-              <li class="flex flex-col gap-0.5">
-                <a href={hrefOf(child)} class="type-item decoration-primary w-fit underline-offset-4 hover:underline">
-                  {child.title}
-                </a>
-                {child.description && <p class="text-muted-foreground leading-relaxed">{child.description}</p>}
-              </li>
-            ))}
-          </ul>
+          <SubpageList
+            pages={children.map((child) => ({ href: hrefOf(child), title: child.title, description: child.description }))}
+          />
         </section>
       )
     }

@@ -8,6 +8,7 @@ describe("parsePhotoVariant", () => {
   })
 
   it("knows the fixed sizes", () => {
+    expect(parsePhotoVariant("240")).toEqual({ kind: "variant", transform: { width: 240 } })
     expect(parsePhotoVariant("480")).toEqual({ kind: "variant", transform: { width: 480 } })
     expect(parsePhotoVariant("1600")).toEqual({ kind: "variant", transform: { width: 1600 } })
   })
@@ -39,7 +40,9 @@ describe("alertPhotoSrc and alertPhotoSrcset", () => {
   })
 
   it("describes each set by its real pixel width", () => {
-    expect(alertPhotoSrcset(url, "feed")).toBe(`${url}?v=480 480w, ${url}?v=960 960w`)
+    expect(alertPhotoSrcset(url, "print")).toBe(
+      `${url}?v=240 240w, ${url}?v=480 480w, ${url}?v=960 960w`
+    )
     expect(alertPhotoSrcset(url, "detail")).toBe(`${url}?v=960 960w, ${url}?v=1600 1600w`)
   })
 })

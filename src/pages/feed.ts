@@ -42,6 +42,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
       title: article.title,
       link: new URL(`/artiklar/${article.slug}`, url.origin).href,
       publishedAt: article.published_at,
+      updatedAt: article.updated_at,
       description: article.standfirst,
       category: article.category?.name ?? null,
       image: article.image

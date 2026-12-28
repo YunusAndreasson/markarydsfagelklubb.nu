@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { mediaUrl } from "@/lib/media"
-import { ImageUpload, type UploadedImage } from "./ImageUpload"
+import { DeferredImageUpload } from "./DeferredImageUpload"
+import type { UploadedImage } from "./ImageUpload"
 
 type Props = {
   supabaseUrl: string
@@ -43,7 +44,7 @@ export function CoverImage({
       )}
 
       {picking ? (
-        <ImageUpload
+        <DeferredImageUpload
           supabaseUrl={supabaseUrl}
           supabasePublishableKey={supabasePublishableKey}
           onUploaded={(image) => {

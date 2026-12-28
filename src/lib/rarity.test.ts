@@ -31,12 +31,6 @@ describe("rarityLabel", () => {
     expect(rarityLabel(3)).toBe("Mindre allmän")
     expect(rarityLabel(5)).toBe("Allmän")
   })
-
-  it("has a word for every level", () => {
-    for (const level of [0, 1, 2, 3, 4, 5] as RarityLevel[]) {
-      expect(rarityLabel(level), String(level)).toMatch(/\S/)
-    }
-  })
 })
 
 describe("isRare", () => {

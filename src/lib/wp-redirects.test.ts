@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import map from "@/data/wp-redirects.json"
 import { isValidSlug, RESERVED_ARTICLE_SLUGS, RESERVED_TOP_LEVEL_SLUGS } from "./slug"
-import { MOVED_PAGES, normaliseOldPath, wpRedirect } from "./wp-redirects"
+import { MOVED_PAGES, normaliseOldPath, slashedOldPath, wpRedirect } from "./wp-redirects"
 
 const paths = Object.entries(map.paths)
 const targets = [...paths.map(([, to]) => to), ...Object.values(map.ids)]
@@ -84,6 +84,12 @@ describe("wpRedirect", () => {
     }
   })
 
+  it("sends the retired Program category and its old WordPress links to Exkursioner", () => {
+    expect(wpRedirect("/artiklar/kategori/program", none)).toBe("/artiklar/kategori/exkursioner")
+    expect(wpRedirect("/category/program/", none)).toBe("/artiklar/kategori/exkursioner")
+    expect(wpRedirect("/category/program-2026", none)).toBe("/artiklar/kategori/exkursioner")
+  })
+
   it("leaves everything else alone", () => {
     expect(wpRedirect("/finns-inte", none)).toBeNull()
     expect(wpRedirect("/%E0%A4%A", none)).toBeNull()
@@ -100,5 +106,54 @@ describe("WordPress date archives", () => {
   it("leave what only looks like one alone", () => {
     expect(wpRedirect("/1234", none)).toBeNull()
     expect(wpRedirect("/2024/maj", none)).toBeNull()
+  })
+})
+
+describe("WordPress's paged lists", () => {
+  const none = new URLSearchParams()
+  it("go to the start of the list they were a page of", () => {
+    expect(wpRedirect("/category/program/page/2/", none)).toBe("/artiklar/kategori/exkursioner")
+    expect(wpRedirect("/category/program-2025/page/3", none)).toBe("/artiklar/kategori/exkursioner")
+    expect(wpRedirect("/category/motesplats-lokasjon/motesplats-ekebacken/page/2", none)).toBe(
+      "/artiklar/kategori/motesplats-ekebacken"
+    )
+    expect(wpRedirect("/2025/05/page/2", none)).toBe("/artiklar/ar/2025")
+    expect(wpRedirect("/page/2/", none)).toBe("/artiklar")
+  })
+  it("leave a page of a list the site doesn't know alone", () => {
+    expect(wpRedirect("/category/finns-inte/page/2", none)).toBeNull()
+    expect(wpRedirect("/finns-inte/page/2", none)).toBeNull()
+  })
+})
+
+describe("WordPress's author archives", () => {
+  const none = new URLSearchParams()
+  it("go to the articles", () => {
+    expect(wpRedirect("/author/admin", none)).toBe("/artiklar")
+    expect(wpRedirect("/author/jonas/", none)).toBe("/artiklar")
+    expect(wpRedirect("/author/admin/page/2", none)).toBe("/artiklar")
+    expect(wpRedirect("/author/admin/feed", none)).toBe("/artiklar")
+  })
+  it("need an author", () => {
+    expect(wpRedirect("/author", none)).toBeNull()
+    expect(wpRedirect("/authors/admin", none)).toBeNull()
+  })
+})
+
+describe("slashedOldPath", () => {
+  it("names the bare path of an old URL that came with its slash", () => {
+    expect(slashedOldPath("/2011/04/")).toBe("/2011/04")
+    expect(slashedOldPath("/70-arter-en-kortrapport-fran-smalandsrallyt/")).toBe(
+      "/70-arter-en-kortrapport-fran-smalandsrallyt"
+    )
+    expect(slashedOldPath("/author/admin/")).toBe("/author/admin")
+    expect(slashedOldPath("/programandring//")).toBe("/programandring")
+  })
+  it("leaves the rest to Astro's own slash redirect", () => {
+    expect(slashedOldPath("/")).toBeNull()
+    expect(slashedOldPath("/2011/04")).toBeNull()
+    expect(slashedOldPath("/kalender/")).toBeNull()
+    expect(slashedOldPath("/finns-inte/")).toBeNull()
+    expect(slashedOldPath("//")).toBeNull()
   })
 })

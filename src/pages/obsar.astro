@@ -1,21 +1,72 @@
 ---
 export const prerender = false
 
+import Body from "@/components/site/Body.astro"
+import ChartFigure from "@/components/site/charts/ChartFigure.astro"
+import EmptyNote from "@/components/site/EmptyNote.astro"
+import ArrivalEntries from "@/components/site/obsar/ArrivalEntries.astro"
+import NotReady from "@/components/site/obsar/NotReady.astro"
+import ObsarPair from "@/components/site/obsar/ObsarPair.astro"
+import RankList from "@/components/site/obsar/RankList.astro"
+import Register from "@/components/site/obsar/Register.astro"
+import SightingEntries from "@/components/site/obsar/SightingEntries.astro"
+import SourceNote from "@/components/site/obsar/SourceNote.astro"
+import StatTable from "@/components/site/obsar/StatTable.astro"
+import TableTwin from "@/components/site/obsar/TableTwin.astro"
+import PageHeader from "@/components/site/PageHeader.astro"
+import Section from "@/components/site/Section.astro"
+import SubpageList from "@/components/site/SubpageList.astro"
+import SeasonBlock from "@/components/site/species/SeasonBlock.astro"
+import YearWatch from "@/components/site/species/YearWatch.astro"
 import SiteLayout from "@/layouts/site.astro"
-import { renderBody } from "@/lib/article-body"
+import { dayOfYear } from "@/lib/artportalen/aggregate"
+import { seasonWindow } from "@/lib/artportalen/taxa"
+import { migrationHeight } from "@/lib/charts/options"
+import { linesSvg } from "@/lib/charts/svg"
+import { ink } from "@/lib/charts/theme"
 import { groupObsar, obsarDescription } from "@/lib/obsar"
+import { obsarStore, store } from "@/lib/obsar-data"
+import {
+  arter,
+  bestSince,
+  monthName,
+  paceAgainstAverage,
+  speciesCurves,
+  yearHeadline,
+} from "@/lib/obsar-stats"
+import { hrefOf } from "@/lib/page-tree"
 import { loadNavigation, loadPageBody, type PublicPageRow } from "@/lib/public-content"
+import { migration, thisWeek } from "@/lib/season"
+import { buildSpecies, taxonSlugs } from "@/lib/species"
+import { countWord } from "@/lib/species-page"
+import { stockholmIsoDate, stockholmYear } from "@/lib/stockholm-time"
+import { missingBirds, unusualBirds } from "@/lib/year-watch"
 
 /**
- * Obsar (docs/design.md, "Obsar"), with a route of its own as Klubben has. The
- * links stay in the page tree; this page orders them by what a member came to
- * do, with reporting first, where the old menu's first entry had it.
+ * Obsar (docs/design.md, "Obsar och statistik"): the kommun's year so far, read
+ * from Artportalen by the scheduled jobs. The page tree still owns the title,
+ * the ingress, the reporting link and the neighbouring landskap; the kommun's
+ * own lists are this site's pages now, not links to Artportalen.
  */
 
 const { db } = Astro.locals
 if (!db) return new Response(null, { status: 500 })
 
+const now = new Date()
+const today = stockholmIsoDate(now)
+const year = stockholmYear(now)
+const kv = obsarStore()
+const statistics = Promise.all([
+  kv ? store.readHistory(kv).catch(() => null) : null,
+  kv ? store.readYear(kv, year).catch(() => null) : null,
+  kv ? store.readRecent(kv).catch(() => null) : null,
+  kv ? store.readSeason(kv).catch(() => null) : null,
+  kv ? store.readNames(kv).catch(() => null) : null,
+  kv ? store.readTaxa(kv).catch(() => null) : null,
+])
+
 const navigation = await loadNavigation(db)
+if (!navigation.available) return new Response(null, { status: 503 })
 const node = navigation.tree.roots.find((root) => root.slug === "obsar")
 if (!node) return new Response(null, { status: 404 })
 const page = await loadPageBody(db, node.id)
@@ -23,64 +74,305 @@ if (page === "error") return new Response(null, { status: 500 })
 if (!page) return new Response(null, { status: 404 })
 
 type Child = typeof node & Pick<PublicPageRow, "description">
-const { report, kommun, regions } = groupObsar(node.children as Child[])
-const hrefOf = (child: Child) => (child.kind === "link" ? (child.link_url ?? "/") : child.path)
+const { report, regions } = groupObsar(node.children as Child[])
+
+const [history, stats, recent, season, names, taxa] = await statistics
+// "Så här års" (docs/design.md): what usually arrives or leaves around now.
+const seasonWeek = thisWeek(season, now, stats)
+const seasonSlugs = taxonSlugs(
+  buildSpecies(
+    Object.entries(names ?? {}).map(([id, one]) => ({ id: Number(id), ...one })),
+    []
+  )
+)
+
+// "Året så här långt" (docs/design.md): this year against the last twenty.
+const watchWindow = taxa ? seasonWindow(taxa.years, year) : []
+const dayNow = dayOfYear(today)
+const missing = taxa ? missingBirds(taxa, watchWindow, year, dayNow) : []
+const { more, less } = taxa ? unusualBirds(taxa, watchWindow, year, dayNow) : { more: [], less: [] }
+
+// "Flyttfåglarnas år" (docs/design.md): the whole year behind "Så här års".
+const flight = migration(season, taxa, stats, seasonSlugs, now)
+const flightPanels = flight
+  ? [
+      { label: "Flyttfåglar", kind: "summer" as const, rows: flight.summer },
+      { label: "Vintergäster", kind: "winter" as const, rows: flight.winter },
+    ].filter((panel) => panel.rows.length > 0)
+  : []
+const flightYears = flight?.years === 20 ? "tjugo" : countWord(flight?.years ?? 0)
+
+const curves = history ? speciesCurves(history, year, today) : null
+const pace = curves ? paceAgainstAverage(curves) : null
+const since = history ? bestSince(history.years, year, "reports") : null
+const leaders = stats?.league.slice(0, 5) ?? []
+const places = stats?.localities.slice(0, 5) ?? []
+const sightings = recent?.sightings.slice(0, 6) ?? []
+
+const curveSvg =
+  curves &&
+  linesSvg({
+    width: 600,
+    height: 240,
+    max:
+      Math.max(
+        ...[
+          ...(curves.previous ?? []),
+          ...(curves.high ?? []),
+          ...curves.current.map((v) => v ?? 0),
+        ]
+      ) * 1.05,
+    band:
+      curves.low && curves.high
+        ? { low: curves.low, high: curves.high, color: ink.band }
+        : undefined,
+    lines: [
+      ...(curves.average ? [{ values: curves.average, color: ink.pencil, width: 1.5 }] : []),
+      ...(curves.previous ? [{ values: curves.previous, color: ink.tint }] : []),
+      { values: curves.current, color: ink.gran, width: 3 },
+    ],
+  })
+
+/** The artkurva's key: the same marks as the chart, in the same order as they stack. */
+const curveLegend = curves
+  ? [
+      { label: String(year), color: ink.gran, weight: 3 },
+      ...(curves.previous ? [{ label: String(year - 1), color: ink.tint }] : []),
+      ...(curves.average
+        ? [{ label: `Snitt ${curves.averageYears} år`, color: ink.pencil, weight: 1.5 }]
+        : []),
+      ...(curves.low
+        ? [
+            {
+              label: `Variation ${curves.averageYears} år`,
+              color: ink.band,
+              kind: "band" as const,
+            },
+          ]
+        : []),
+    ]
+  : []
+
+/** The artkurva at each month's end, for its table: week bins that close the months. */
+const MONTH_END_DAYS = [30, 58, 89, 119, 150, 180, 211, 242, 272, 303, 333, 364]
+const curveRows = curves
+  ? MONTH_END_DAYS.map((day, month) => {
+      const week = Math.min(52, Math.floor(day / 7))
+      const now = curves.current[week]
+      return [
+        monthName(month, true),
+        now === null || now === undefined ? "" : now,
+        ...(curves.previous ? [curves.previous[week]] : []),
+        ...(curves.low && curves.high ? [`${curves.low[week]}–${curves.high[week]}`] : []),
+      ]
+    })
+  : []
+
+const reportSentence = stats
+  ? `${stats.reports.toLocaleString("sv-SE")} rapporter från ${stats.observerCount} rapportörer${since === null && (history?.years.length ?? 0) > 1 ? ", fler än något år tidigare" : since !== null && since <= year - 2 ? `, flest sedan ${since}` : ""}.`
+  : ""
+
+const headline = stats ? yearHeadline(stats) : ""
+
+const paceSentence =
+  pace === null || !curves
+    ? null
+    : pace === 0
+      ? `Det är precis som ett vanligt år vid den här tiden, räknat på de senaste ${countWord(curves.averageYears)} åren.`
+      : `Det är ${arter(Math.abs(pace))} ${pace > 0 ? "fler" : "färre"} än ett vanligt år vid den här tiden, räknat på de senaste ${countWord(curves.averageYears)} åren.`
 ---
 
-<SiteLayout title={page.title} description={page.description || "Rapportera fåglar och se vad som observerats i Markaryds kommun."} menu={navigation.menu}>
-  <article class="flex flex-col gap-10 md:pl-[7rem]">
-    <header class="flex max-w-[38rem] flex-col gap-4">
-      <h1 class="type-title">{page.title}</h1>
-      <p class="type-ingress text-muted-foreground">
-        {page.description || "Klubbens medlemmar rapporterar sina fynd på Artportalen. Länkarna här går dit."}
-      </p>
-    </header>
+<SiteLayout
+  title={page.title}
+  description={page.description ||
+    "Det som rapporteras i Markaryds kommun: årets arter, de senaste fynden, listorna och 40 års obsar."}
+  menu={navigation.menu}
+>
+  <article class="page-stack">
+    <PageHeader
+      title={page.title}
+      wide
+      ingress={page.description || "Det som rapporteras i Markaryds kommun, hämtat från Artportalen."}
+    />
 
-    {page.body_html && <div class="content" set:html={renderBody(page.body_html)} />}
+    {
+      page.body_html && (
+        <Section wide measure>
+          <Body html={page.body_html} />
+        </Section>
+      )
+    }
+
+    {!stats && <NotReady />}
+
+    {
+      stats && (
+        <>
+          <Section wide id="aret">
+            <div class="flex measure flex-col gap-4">
+              <h2 id="aret" class="type-section">{headline}</h2>
+              <p class="text-muted-foreground">
+                {reportSentence} {paceSentence}
+              </p>
+            </div>
+            {curves && curveSvg && (
+              <ChartFigure
+                chart={{ kind: "artkurva", data: curves }}
+                fallback={curveSvg}
+                interactiveOnRequest
+                legend={curveLegend}
+                box="aspect-[4/3] sm:aspect-[16/7]"
+                inset="16px 96px 28px 32px"
+              >
+                Hur många arter som setts i kommunen, vecka för vecka. Det ljusa fältet visar hur det har varierat under de
+                {countWord(curves.averageYears)} åren före. Kurvan stiger brant i april och maj, när flyttfåglarna kommer.
+              </ChartFigure>
+            )}
+            {curves && (
+              <TableTwin label="Visa artkurvan som tabell">
+                <StatTable
+                  columns={[
+                    { label: "Vid slutet av", rowHeader: true },
+                    { label: String(year), numeric: true, strong: true },
+                    ...(curves.previous ? [{ label: String(year - 1), numeric: true }] : []),
+                    ...(curves.low ? [{ label: "Vanligt år", numeric: true, muted: true }] : []),
+                  ]}
+                  rows={curveRows}
+                />
+              </TableTwin>
+            )}
+          </Section>
+
+          {(seasonWeek.arriving.length > 0 || seasonWeek.leaving.length > 0) && (
+            <Section wide id="sahar" title="Så här års">
+              <SeasonBlock week={seasonWeek} slugs={seasonSlugs} headingId="sahar" />
+            </Section>
+          )}
+
+          {flight && flightPanels.length > 0 && (
+            <Section wide id="flytt" title="Flyttfåglarnas år">
+              <ChartFigure
+                chart={{ kind: "migration", data: { panels: flightPanels, years: flight.years, today: flight.today } }}
+                height={`${migrationHeight({ panels: flightPanels })}px`}
+              >
+                Fåglarna står i den ordning de brukar komma till kommunen, och varje rad är mörkast de veckor arten brukar
+                rapporteras mest, räknat på de senaste {flightYears} åren.
+                {flight.busiest && ` Flest flyttfåglar kommer i ${flight.busiest.month}, ${flight.busiest.count} av de ${flight.summer.length}.`}{" "}
+                Det mörka strecket är i dag, och prickarna visar när varje flyttfågel kom i år.
+                {flight.winter.length > 0 && " Vintergästerna står i den ordning de brukar komma tillbaka på hösten."}
+              </ChartFigure>
+              <TableTwin label="Visa datumen">
+                <div class="flex flex-col gap-6">
+                  {flight.summer.length > 0 && (
+                    <StatTable
+                      columns={[{ label: "Flyttfågel", rowHeader: true }, { label: "Brukar komma" }, { label: "Brukar lämna" }, { label: "I år" }]}
+                      rows={flight.summer.map((row) => [row.name, row.arrival ?? "–", row.departure ?? "–", row.thisYear?.day ?? "–"])}
+                      links={flight.summer.map((row) => row.href)}
+                    />
+                  )}
+                  {flight.winter.length > 0 && (
+                    <StatTable
+                      columns={[{ label: "Vintergäst", rowHeader: true }, { label: "Kommer tillbaka" }, { label: "Lämnar" }]}
+                      rows={flight.winter.map((row) => [row.name, row.arrival ?? "–", row.departure ?? "–"])}
+                      links={flight.winter.map((row) => row.href)}
+                    />
+                  )}
+                </div>
+              </TableTwin>
+            </Section>
+          )}
+
+          {(missing.length > 0 || more.length > 0 || less.length > 0) && (
+            <Section wide id="hittills" title="Året så här långt">
+              <YearWatch missing={missing} more={more} less={less} slugs={seasonSlugs} headingId="hittills" />
+            </Section>
+          )}
+
+          {/* The year's four short lists, paired on the content track. */}
+          <ObsarPair wide>
+            <Section id="nya" title="Nya för året" href="/obsar/arslista" link="Hela årslistan" nested>
+              <Register columns={1}>
+                <ArrivalEntries species={stats.species} count={6} />
+              </Register>
+            </Section>
+
+            <Section id="senaste" title="Senaste fynden" href="/obsar/senaste" link="Alla senaste fynd" nested>
+              {sightings.length === 0 ? (
+                <EmptyNote inline>Inga fynd rapporterade de senaste {recent?.days ?? 30} dagarna.</EmptyNote>
+              ) : (
+                <Register columns={1}>
+                  <SightingEntries sightings={sightings} now={now} brief />
+                </Register>
+              )}
+            </Section>
+
+            <Section id="ligan" title="Flest arter i år" href="/obsar/ligan" link="Hela ligan" nested>
+              <RankList numbered items={leaders.map((one) => ({ name: one.name, value: arter(one.species, { digits: true }) }))} />
+            </Section>
+
+            <Section id="platser" title="Mest rapporterat från" nested>
+              <RankList
+                items={places.map((one) => ({
+                  name: one.name.replace(/, Sm$/, ""),
+                  value: one.reports.toLocaleString("sv-SE"),
+                  note: `${one.reports === 1 ? "rapport" : "rapporter"}, ${arter(one.species, { digits: true })}`,
+                }))}
+              />
+            </Section>
+          </ObsarPair>
+
+          {/* The two pages the sections above don't already lead to, so
+              Översikt reaches every Obsar page without a row of tabs. */}
+          <Section wide id="mer" title="Mer i Obsar">
+            <SubpageList
+              pages={[
+                {
+                  href: "/obsar/markarydslistan",
+                  title: "Markarydslistan",
+                  description: "Alla arter som någonsin setts i kommunen, med en sida för varje.",
+                },
+                {
+                  href: "/obsar/40-ar",
+                  title: "40 års fynd",
+                  description: "Klubben fyller 40. Så har fågellivet och rapporterandet i kommunen förändrats sedan 1986.",
+                },
+              ]}
+            />
+          </Section>
+        </>
+      )
+    }
 
     {
       report.map((child) => (
-        <div class="surface-gran flex max-w-[38rem] flex-col gap-1 rounded-[4px] px-5 py-5">
-          <a href={hrefOf(child)} class="type-section text-reflex w-fit underline decoration-1 underline-offset-4 hover:decoration-2">
-            {child.title}
-          </a>
-          <p class="text-muted-foreground leading-relaxed">{obsarDescription(child)}</p>
-        </div>
+        <Section wide id="rapportera" title="Har du sett något?" measure>
+          <p class="text-muted-foreground">
+            {obsarDescription(child)}{" "}
+            <a href={hrefOf(child)} class="link">
+              {child.title}
+            </a>
+          </p>
+        </Section>
       ))
     }
 
     {
-      kommun.length > 0 && (
-        <section aria-labelledby="obsar-kommunen" class="flex max-w-[38rem] flex-col gap-5">
-          <h2 id="obsar-kommunen" class="type-section">Markaryds kommun</h2>
-          <ul class="flex flex-col gap-5">
-            {kommun.map((child) => (
-              <li class="flex flex-col gap-0.5">
-                <a href={hrefOf(child)} class="type-item decoration-primary w-fit underline-offset-4 hover:underline">
-                  {child.title}
-                </a>
-                {obsarDescription(child) && <p class="text-muted-foreground leading-relaxed">{obsarDescription(child)}</p>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )
-    }
-
-    {
       regions.length > 0 && (
-        <section aria-labelledby="obsar-grannar" class="flex max-w-[38rem] flex-col gap-2">
-          <h2 id="obsar-grannar" class="type-section">Runt omkring</h2>
-          <p class="text-muted-foreground">Vad som rapporteras i landskapen i närheten.</p>
+        <Section wide id="obsar-grannar" title="Runt omkring" measure>
+          <Fragment slot="lead">Det som rapporteras i landskapen i närheten, på Artportalen.</Fragment>
           <ul class="flex flex-wrap gap-x-6">
             {regions.map((child) => (
               <li>
-                <a href={hrefOf(child)} class="link flex min-h-11 items-center font-medium">{child.title}</a>
+                <a href={hrefOf(child)} class="action-link">
+                  {child.title}
+                </a>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )
     }
+
+    <SourceNote fetchedAt={stats?.fetchedAt} wide />
   </article>
 </SiteLayout>

@@ -19,7 +19,13 @@ import {
   saveArticle,
   WRITE_MESSAGES,
 } from "@/lib/admin-content"
-import { type FieldErrors, LIMITS, parseArticleForm, parseRouteId } from "@/lib/content-form"
+import {
+  type FieldErrors,
+  LIMITS,
+  optionalId,
+  parseArticleForm,
+  parseRouteId,
+} from "@/lib/content-form"
 import type { MediaFormat } from "@/lib/media"
 import { parsePublishIntent, publishStateOf, resolvePublication } from "@/lib/publish-state"
 import { sanitizeContent } from "@/lib/sanitize"
@@ -44,7 +50,12 @@ if (id !== null) {
   article = data
 }
 
-const { data: categories } = await listCategories(supabase)
+// Without them the category choice would be empty, and saving would clear it.
+const { data: categories, error: categoriesError } = await listCategories(supabase)
+if (categoriesError) {
+  console.error(`mafk-web: list categories failed — ${categoriesError.message}`)
+  return new Response("Kategorierna kunde inte läsas just nu.", { status: 503 })
+}
 
 const toUploaded = (media: NonNullable<typeof article>["cover"]): UploadedImage | null =>
   media ? { ...media, format: media.format as MediaFormat } : null
@@ -90,7 +101,13 @@ if (Astro.request.method === "POST") {
       errors = parsed.errors
     } else {
       const input = parsed.value
-      const publication = resolvePublication(publishIntent, article, input.publish_at, now)
+      const publication = resolvePublication(
+        publishIntent,
+        article,
+        input.publish_at,
+        now,
+        values.publish_at
+      )
       const result = await saveArticle(supabase, id, {
         title: input.title,
         slug: input.slug,
@@ -111,8 +128,11 @@ if (Astro.request.method === "POST") {
       }
     }
 
-    // Keep a newly chosen cover on screen while the errors are fixed.
-    const submittedCover = parsed.ok ? parsed.value.cover_media_id : undefined
+    // Keep a newly chosen cover on screen while the errors are fixed. Read from
+    // the form, not the parse: a missing title must not drop the new cover.
+    const submittedCover = form.has("cover_media_id")
+      ? optionalId(field("cover_media_id"))
+      : undefined
     if (submittedCover === null) cover = null
     else if (submittedCover !== undefined && submittedCover !== cover?.id) {
       const { data } = await supabase
@@ -133,7 +153,7 @@ const savedMessage =
       ? `Schemalagd. Artikeln syns på webbplatsen ${formatDate(article.published_at, "dateTime")}.`
       : "Publicerad. Artikeln syns nu på webbplatsen."
     : saved === "unpublish"
-      ? "Avpublicerad. Artikeln är nu ett utkast och syns inte på webbplatsen."
+      ? "Utkast. Artikeln syns inte längre på webbplatsen."
       : saved === "save"
         ? "Sparad."
         : null
@@ -142,7 +162,7 @@ const title = isNew ? "Ny artikel" : values.title || "Artikel"
 ---
 
 <AdminLayout title={title} wide>
-  <div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-8">
     <div class="flex flex-wrap items-center gap-3">
       <a href="/admin/artiklar" class="text-muted-foreground text-sm underline-offset-4 hover:underline">
         Artiklar
@@ -179,7 +199,7 @@ const title = isNew ? "Ny artikel" : values.title || "Artikel"
           <AlertTitle>Ta bort ”{article.title}”?</AlertTitle>
           <AlertDescription>
             <p>Artikeln försvinner från webbplatsen och kan inte återställas. Bilderna finns kvar under Bilder.</p>
-            <form method="POST" class="mt-3 flex flex-wrap gap-2">
+            <form method="POST" class="mt-4 flex flex-wrap gap-3">
               <Button type="submit" name="intent" value="delete" variant="destructive" className="h-11">
                 Ta bort artikeln
               </Button>
@@ -192,8 +212,8 @@ const title = isNew ? "Ny artikel" : values.title || "Artikel"
       )
     }
 
-    <form method="POST" class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div class="flex min-w-0 flex-col gap-7">
+    <form method="POST" class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div class="flex min-w-0 flex-col gap-8">
         <FieldGroup>
           <Field data-invalid={errors.title ? true : undefined}>
             <FieldLabel htmlFor="title">Rubrik</FieldLabel>
@@ -239,7 +259,7 @@ const title = isNew ? "Ny artikel" : values.title || "Artikel"
       </div>
 
       <aside class="flex flex-col gap-7">
-        <section aria-labelledby="publish-heading" class="flex flex-col gap-4 rounded-2xl border p-4">
+        <section aria-labelledby="publish-heading" class="flex flex-col gap-5 rounded-2xl border p-5">
           <h2 id="publish-heading" class="text-sm font-semibold">Publicering</h2>
           <Field data-invalid={errors.publish_at ? true : undefined}>
             <FieldLabel htmlFor="publish_at">Publiceringstid</FieldLabel>
@@ -274,7 +294,7 @@ const title = isNew ? "Ny artikel" : values.title || "Artikel"
                     Spara ändringar
                   </Button>
                   <Button type="submit" name="intent" value="unpublish" variant="ghost" className="h-11">
-                    Avpublicera
+                    Gör till utkast
                   </Button>
                 </>
               )

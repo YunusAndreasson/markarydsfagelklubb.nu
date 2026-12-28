@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://mafk-web.jonas-268.workers.dev">
+  <a href="https://markarydsfagelklubb.nu">
     <img src=".github/readme/emblem.png" alt="The club's emblem: a dipper, drawn like an old engraving, inside a white circle lettered Markaryds Fågelklubb, with the year 1986 at its feet." width="200">
   </a>
 </p>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mafk-web.jonas-268.workers.dev"><b>mafk-web.jonas-268.workers.dev</b></a> ·
+  <a href="https://markarydsfagelklubb.nu"><b>markarydsfagelklubb.nu</b></a> ·
   <a href="https://github.com/YunusAndreasson/markarydsfagelklubb">The app</a> ·
   <a href="#run-it-locally">Run it locally</a> ·
   <a href="docs/">Docs</a>
@@ -25,28 +25,35 @@
 
 <img src=".github/readme/home.jpg" alt="The home page on a Sunday in November: a dark green band says the members have reported a kattuggla (tawny owl) today, over five recent larm photos with species and time. Below it, the sponsors' logos and the newest article, Smålandsrallyt 2026, under a photo of a skäggmes (bearded reedling) in frosted reeds.">
 
-It replaces the club's WordPress site at
-[markarydsfagelklubb.nu](https://markarydsfagelklubb.nu), which stays up until
-the domain moves over; until then every page carries `noindex`. The site is in
-Swedish, like the club.
+It replaced the club's WordPress site at
+[markarydsfagelklubb.nu](https://markarydsfagelklubb.nu) in November 2026. The
+site is in Swedish, like the club, with one page each for visitors in
+[English](https://markarydsfagelklubb.nu/en) and
+[German](https://markarydsfagelklubb.nu/de).
 
 ## Features
 
 - **Larm.** The birds members report in the
   [club's app](https://github.com/YunusAndreasson/markarydsfagelklubb), as
-  today's species on the home page and in full under Larm. A place is published
-  as the nearest lokal within 3 km, or as the kommun, never as a coordinate,
-  because many reports come from members' own gardens. Names are read from the
-  members' profiles on every request, so someone who deletes their account
-  stops being named.
+  today's species on the home page and in full under Larm. Each larm's own page
+  shows on a map where it was reported, except for a protected species, which
+  gets the kommun and no position. Names are read from the members' profiles on
+  every request, so someone who deletes their account stops being named.
+- **Obsar.** What has been seen in the kommun, from
+  [Artportalen](https://www.artportalen.se), Sweden's species observation
+  system: the latest sightings, the year's list, the all-time list and the
+  observers' league. Cron Triggers read its API into Workers KV, so no page
+  waits for it.
+- **Arter.** A page for every bird on the kommun's list, with when it is
+  usually seen and the club's larm of it.
 - **Program.** The club's excursions, meetings and trips, also as a calendar
   feed (`/kalender.ics`), so a changed date reaches members' calendars without
   anyone sending it round.
 - **Lokaler.** The places where the club watches birds, on an OpenStreetMap
   map. A lokal with a larm in the last two weeks gets a larger green pin.
-- **Artiklar.** 353 posts from the WordPress site, 2010 to 2026, imported with
-  their photos. Old URLs answer with a 301 to the new address, so links in old
-  emails and search results still land.
+- **Artiklar.** The club's posts since 2010, some 350 of them imported from the
+  WordPress site with their photos. Old URLs answer with a 301 to the new
+  address, so links in old emails and search results still land.
 - **Bli medlem.** The year's fees, entered once in the admin area and printed
   wherever the site mentions them, with a Swish QR code for paying from a
   computer.
@@ -54,8 +61,9 @@ Swedish, like the club.
   title, since the stemmer won't find "uggla" in "sparvuggla".
 - **One login.** Only the club's administrator signs in, at `/admin`, to edit
   articles, pages, the programme, lokaler and fees. Public pages read with the
-  publishable key, so they see what row-level security gives any visitor, and
-  only the map pages send JavaScript.
+  publishable key, so they see what row-level security gives any visitor. They
+  are rendered on the server, and the small scripts they send enhance pages
+  that already work without them.
 
 <table>
   <tr>
@@ -83,14 +91,15 @@ You need Node 22.12 or newer (CI runs 26.13) and pnpm 11, the version in
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:4321
+pnpm dev        # http://localhost:4324
 ```
 
 The dev server reads the club's live database with the publishable key, which
 is public and lives in `wrangler.jsonc`, so most pages need no setup. Larm
 are read with a Worker secret that only the deployed site holds, so locally
 the home page leaves out its larm band, and Larm and Lokaler show the error
-page.
+page. The Obsar pages read local KV, which `pnpm obsar:seed` fills if you have
+an Artportalen API key.
 
 `pnpm verify` runs what CI runs: Biome, `astro check`, Vitest and the build.
 `pnpm preview` builds the site and serves it from the real Worker, headers and
@@ -121,6 +130,8 @@ same database.
   [Tailwind CSS](https://tailwindcss.com)
 - [Leaflet](https://leafletjs.com) and
   [OpenStreetMap](https://www.openstreetmap.org) for the maps
+- [ECharts](https://echarts.apache.org) for the Obsar charts, and
+  [PhotoSwipe](https://photoswipe.com) for the photo viewer
 - [Alegreya](https://github.com/huertatipografica/Alegreya) and
   [Inter](https://rsms.me/inter/), self-hosted through
   [Fontsource](https://fontsource.org)

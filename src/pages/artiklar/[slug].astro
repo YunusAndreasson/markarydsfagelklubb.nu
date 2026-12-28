@@ -1,62 +1,69 @@
 ---
 export const prerender = false
 
-import ArticleList from "@/components/site/ArticleList.astro"
-import ArticleTiles from "@/components/site/ArticleTiles.astro"
 import ArticleView from "@/components/site/ArticleView.astro"
-import SectionHeading from "@/components/site/SectionHeading.astro"
+import Aside from "@/components/site/Aside.astro"
+import AsideArticles from "@/components/site/AsideArticles.astro"
+import AsideNote from "@/components/site/AsideNote.astro"
 import SiteLayout from "@/layouts/site.astro"
-import { splitFeatured, withoutPhoto } from "@/lib/front-page"
+import { canonicalUrl } from "@/lib/canonical-host"
+import { withoutPhoto } from "@/lib/front-page"
 import { listPublishedArticles, loadNavigation, loadPublishedArticle } from "@/lib/public-content"
 import { isValidSlug } from "@/lib/slug"
-import { pickTeaserImage, teaserText } from "@/lib/teaser"
+import { articleNode } from "@/lib/structured-data"
+import { liftHero, teaserText } from "@/lib/teaser"
 
 const { db } = Astro.locals
 const slug = Astro.params.slug ?? ""
 if (!db || !isValidSlug(slug)) return new Response(null, { status: 404 })
 
-const [navigation, article] = await Promise.all([
+// Related articles need the article's category, while the menu is independent.
+const articleRequest = loadPublishedArticle(db, slug)
+const relatedRequest = articleRequest.then((article) =>
+  article && article !== "error" && article.category_id !== null
+    ? listPublishedArticles(db, { limit: 4, categoryId: article.category_id })
+    : null
+)
+const [navigation, article, related] = await Promise.all([
   loadNavigation(db),
-  loadPublishedArticle(db, slug),
+  articleRequest,
+  relatedRequest,
 ])
 if (article === "error") return new Response(null, { status: 500 })
 if (!article) return new Response(null, { status: 404 })
 
-// "Mer i <kategori>": the newest three others in the same category that have
-// a photo, as tiles; when none of the six has one, the newest three as a list.
-const related =
-  article.category_id === null
-    ? null
-    : await listPublishedArticles(db, { limit: 7, categoryId: article.category_id })
-const others = (related?.articles ?? []).filter((other) => other.id !== article.id)
-const ownPhoto = pickTeaserImage(article.cover, article.body_html)?.src
-const { tiles } = splitFeatured(withoutPhoto(others, ownPhoto), 3)
-const more = tiles.length > 0 ? [] : others.slice(0, 3)
+// "Mer i <kategori>" in the outer margin (docs/design.md, "Uppslaget"): the newest
+// three others in the same category, a print and a title each, beside the text on a
+// wide screen and after it on a phone.
+const content = liftHero(article.cover, article.body_html)
+const ownPhoto = content.hero?.src
+const more = withoutPhoto(
+  (related?.articles ?? []).filter((other) => other.id !== article.id),
+  ownPhoto
+).slice(0, 3)
+const jsonLd = [articleNode(article, canonicalUrl(Astro.url.pathname), ownPhoto ?? null)]
 ---
 
 <SiteLayout
   title={article.title}
   description={article.excerpt || teaserText(article.body_html, article.title) || undefined}
-  image={pickTeaserImage(article.cover, article.body_html)?.src}
+  image={ownPhoto}
   type="article"
   menu={navigation.menu}
+  jsonLd={jsonLd}
 >
-  <div class="flex flex-col gap-16">
-    <ArticleView article={article} />
-
+  <ArticleView article={article} content={content}>
     {
-      article.category && (tiles.length > 0 || more.length > 0) && (
-        <section aria-labelledby="mer" class="flex flex-col gap-8">
-          <SectionHeading id="mer" href={`/artiklar/kategori/${article.category.slug}`} link="Visa alla">
-            Mer i {article.category.name}
-          </SectionHeading>
-          {tiles.length > 0 ? (
-            <ArticleTiles articles={tiles} headingLevel={3} />
-          ) : (
-            <ArticleList articles={more} headingLevel={3} years="other-years" />
-          )}
-        </section>
+      article.category && more.length > 0 && (
+        <Aside slot="aside" label={`Mer i ${article.category.name}`} first={false}>
+          <AsideNote label={`Mer i ${article.category.name}`} kind="note">
+            <AsideArticles articles={more} />
+            <a href={`/artiklar/kategori/${article.category.slug}`} class="action-link">
+              Alla i {article.category.name}
+            </a>
+          </AsideNote>
+        </Aside>
       )
     }
-  </div>
+  </ArticleView>
 </SiteLayout>

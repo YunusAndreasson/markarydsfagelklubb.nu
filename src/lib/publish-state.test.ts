@@ -27,6 +27,13 @@ describe("resolvePublication", () => {
     })
   })
 
+  it("keeps the exact saved timestamp when the displayed minute is submitted unchanged", () => {
+    const saved = { status: "published", published_at: "2026-10-25T00:30:14.123456Z" }
+    const parsed = new Date("2026-10-25T01:30:00Z")
+    expect(resolvePublication("save", saved, parsed, now, "2026-10-25T02:30")).toEqual(saved)
+    expect(resolvePublication("publish", saved, parsed, now, "2026-10-25T02:30")).toEqual(saved)
+  })
+
   it("saves a draft as a draft, remembering a typed time", () => {
     expect(resolvePublication("save", null, null, now)).toEqual({
       status: "draft",

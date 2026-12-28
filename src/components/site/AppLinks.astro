@@ -1,6 +1,8 @@
 ---
 import appStoreBadge from "@/assets/app-store-badge.svg"
 import googlePlayBadge from "@/assets/google-play-badge.png"
+import googlePlayBadge135 from "@/assets/google-play-badge-135.png"
+import googlePlayBadge270 from "@/assets/google-play-badge-270.png"
 import { APP_STORE_URL, GOOGLE_PLAY_URL } from "@/lib/app-stores"
 
 /**
@@ -26,7 +28,16 @@ const { class: className, sentence = true } = Astro.props
       <img src={appStoreBadge.src} width="120" height="40" alt="Hämta i App Store" loading="lazy" class="h-10 w-auto" />
     </a>
     <a href={GOOGLE_PLAY_URL} class="flex min-h-11 items-center">
-      <img src={googlePlayBadge.src} width="135" height="40" alt="Ladda ned på Google Play" loading="lazy" class="h-10 w-auto" />
+      <img
+        src={googlePlayBadge135.src}
+        srcset={`${googlePlayBadge135.src} 135w, ${googlePlayBadge270.src} 270w, ${googlePlayBadge.src} 646w`}
+        sizes="8.4375rem"
+        width="135"
+        height="40"
+        alt="Ladda ned på Google Play"
+        loading="lazy"
+        class="h-10 w-auto"
+      />
     </a>
   </div>
 </div>

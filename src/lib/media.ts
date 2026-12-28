@@ -72,6 +72,20 @@ export function mediaSrcset(image: MediaImage): string {
     .join(", ")
 }
 
+/** The widest width-described source and its matching width. */
+export function widestMediaCandidate(srcset: string): { url: string; width: number } | null {
+  let widest: { url: string; width: number } | null = null
+  for (const candidate of srcset.split(",")) {
+    const match = /^(\S+)\s+(\d+)w$/.exec(candidate.trim())
+    if (!match) continue
+    const width = Number(match[2])
+    if (Number.isSafeInteger(width) && width > (widest?.width ?? 0)) {
+      widest = { url: match[1], width }
+    }
+  }
+  return widest
+}
+
 /**
  * The plain `src`: the variant closest to 960 px, so a browser that ignores
  * `srcset` still gets a sensible file.

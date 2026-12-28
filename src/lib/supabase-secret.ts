@@ -52,8 +52,7 @@ export type AlertsBackend = {
 }
 
 export type AlertsBackendResult =
-  | { ok: true; backend: AlertsBackend }
-  | { ok: false; problems: string[] }
+  { ok: true; backend: AlertsBackend } | { ok: false; problems: string[] }
 
 export function openAlertsBackend(): AlertsBackendResult {
   const result = readAlertsEnv()

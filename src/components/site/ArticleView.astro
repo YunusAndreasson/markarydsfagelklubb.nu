@@ -1,69 +1,96 @@
 ---
-import { renderBody } from "@/lib/article-body"
-import { mediaFallbackUrl, mediaSrcset } from "@/lib/media"
+import MarginDate from "@/components/site/MarginDate.astro"
+import PageHeader from "@/components/site/PageHeader.astro"
+import PhotoViewer from "@/components/site/PhotoViewer.astro"
+import { photoLink, renderBody } from "@/lib/article-body"
 import type { FullArticle } from "@/lib/public-content"
-import { formatDate, isoDateTime, stockholmYear } from "@/lib/stockholm-time"
+import { dateParts, isoDateTime, stockholmYear } from "@/lib/stockholm-time"
+import { liftHero } from "@/lib/teaser"
+import { takenTransitionNames, transitionName } from "@/lib/view-transition"
 
 interface Props {
   article: FullArticle
+  content?: ReturnType<typeof liftHero>
 }
 
 // The article page and the admin's preview render the same thing.
 const { article } = Astro.props
 const published = article.published_at
+// The photo the lists show opens the article (docs/design.md, "Lupen"), and
+// leaves the body so it doesn't print twice.
+const { hero, body } = Astro.props.content ?? liftHero(article.cover, article.body_html)
+// Named before the aside's list asks, so the article's own photo gets the name.
+const heroTransition = transitionName(takenTransitionNames(Astro.locals), "artikel", article.id)
+// The hero opens in the viewer like a photo in the body.
+const heroLink = hero && photoLink(hero.src, hero.srcset, hero.width, hero.height)
 ---
 
-{/* One grid, so the date and byline sit in the margin beside the text instead
-    of taking a row of their own: as a header row of their own they opened a
-    120 px gap between the title and the text on every article. A cover is the
-    one thing that takes the margin's width too, a print across the whole grid,
-    and the margin and the text start under it. */}
-<article class="grid gap-y-8 md:grid-cols-[7rem_minmax(0,38rem)]">
-  <header class="flex flex-col gap-4 md:col-start-2">
-    <nav aria-label="Du är här" class="type-meta text-muted-foreground">
-      <a href="/artiklar" class="crumb">Artiklar</a>
-      {
-        article.category && (
-          <>
-            <span aria-hidden="true"> / </span>
-            <a href={`/artiklar/kategori/${article.category.slug}`} class="crumb">
-              {article.category.name}
-            </a>
-          </>
-        )
-      }
-    </nav>
-    <h1 class="type-title">{article.title}</h1>
-    {article.excerpt && <p class="type-ingress text-muted-foreground">{article.excerpt}</p>}
-  </header>
+{/* The notebook's spread (docs/design.md, "Uppslaget"): the title over the
+    text track; a cover across the margin and the text; the date and byline in
+    the margin beside the text, never in a row of their own; and the outer
+    margin, when the page fills it, beside the cover and the text together, in
+    view while the text scrolls. On a phone the aside follows the text. */}
+<article class="page-stack">
+  <PageHeader
+    title={article.title}
+    crumbs={[
+      { href: "/artiklar", label: "Artiklar" },
+      ...(article.category ? [{ href: `/artiklar/kategori/${article.category.slug}`, label: article.category.name }] : []),
+    ]}
+    ingress={article.excerpt}
+  />
 
-  {
-    article.cover && (
-      <img
-        src={mediaFallbackUrl(article.cover)}
-        srcset={mediaSrcset(article.cover)}
-        sizes="(min-width: 48rem) 45rem, 100vw"
-        width={article.cover.width}
-        height={article.cover.height}
-        alt={article.cover.alt}
-        fetchpriority="high"
-        class="h-auto w-full rounded-[4px] md:col-span-2"
-      />
-    )
-  }
-
-  <div class:list={["type-meta text-muted-foreground -mt-4 flex flex-col md:col-start-1 md:mt-0 md:pt-1", article.cover ? "md:row-start-3" : "md:row-start-2"]}>
+  <div class="spread gap-y-8" data-photos>
     {
-      published && (
-        <time datetime={isoDateTime(published)} class="flex flex-wrap gap-x-1 md:flex-col">
-          <span>{formatDate(published, "weekdayName")}</span>
-          <span>{formatDate(published, "dayMonth")}</span>
-          <span>{stockholmYear(published)}</span>
-        </time>
+      hero && (
+        <figure class:list={[hero.wide ? "in-wide" : "in-text", "flex flex-col gap-2.5 lg:row-start-1"]}>
+          <a
+            class:list={["photo block cursor-zoom-in rounded-[4px]", hero.wide ? "w-full" : "w-fit max-w-full"]}
+            href={heroLink?.href ?? hero.src}
+            data-pswp-width={heroLink?.width}
+            data-pswp-height={heroLink?.height}
+          >
+            <img
+              src={hero.src}
+              srcset={hero.srcset || undefined}
+              sizes={hero.wide ? "(min-width: 48rem) 45rem, 100vw" : "(min-width: 40rem) 38rem, 100vw"}
+              width={hero.width || undefined}
+              height={hero.height || undefined}
+              alt={hero.alt}
+              fetchpriority="high"
+              style={heroTransition}
+              class:list={["rounded-[4px]", hero.wide ? "h-auto w-full" : "h-auto max-h-[75svh] w-auto max-w-full"]}
+            />
+          </a>
+          {hero.caption && (
+            <figcaption class:list={["type-caption", hero.wide && "at-text measure"]} set:html={hero.caption} />
+          )}
+        </figure>
       )
     }
-    {article.author_name && <span class="mt-1">Text: {article.author_name}</span>}
-  </div>
 
-  <div class:list={["content md:col-start-2", article.cover ? "md:row-start-3" : "md:row-start-2"]} set:html={renderBody(article.body_html)} />
+    {
+      (published || article.author_name) && (
+        <MarginDate
+          datetime={published && isoDateTime(published)}
+          parts={published ? dateParts(published, "page", { weekday: true, year: stockholmYear(published) }) : []}
+          class:list={["in-margin max-md:-mt-4", hero ? "md:row-start-2" : "md:row-start-1"]}
+        >
+          {article.author_name && <span>Text: {article.author_name}</span>}
+        </MarginDate>
+      )
+    }
+
+    <div class:list={["in-text content self-baseline", hero ? "md:row-start-2" : "md:row-start-1"]} set:html={renderBody(body)} />
+
+    {
+      Astro.slots.has("aside") && (
+        <div class:list={["in-aside self-stretch max-lg:mt-8", hero ? "lg:row-span-2 lg:row-start-1" : "lg:row-start-1"]}>
+          <slot name="aside" />
+        </div>
+      )
+    }
+  </div>
 </article>
+
+<PhotoViewer />

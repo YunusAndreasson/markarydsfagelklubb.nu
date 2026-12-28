@@ -1,3 +1,5 @@
+import { toStockholmInputValue } from "./stockholm-time"
+
 /**
  * Drafts and scheduled publishing (docs/roadmap.md, D5). The database stores
  * two facts, `status` and `published_at`; "scheduled" is derived: published,
@@ -34,19 +36,27 @@ export function parsePublishIntent(value: unknown): PublishIntent | null {
  *   a new one is typed in.
  * - *Publicera* publishes at the typed time, or now. A time in the future
  *   schedules it.
- * - *Avpublicera* turns it back into a draft and remembers the time, so
+ * - *Gör till utkast* turns it back into a draft and remembers the time, so
  *   publishing again without typing one keeps the original date.
  */
 export function resolvePublication(
   intent: PublishIntent,
   current: Publishable | null,
   requestedAt: Date | null,
-  now: Date
+  now: Date,
+  submittedTime?: string
 ): { status: "draft" | "published"; published_at: string | null } {
-  const keptTime = requestedAt?.toISOString() ?? current?.published_at ?? null
+  const savedTime = current?.published_at ?? null
+  // The minute-only editor can represent several different instants with the
+  // same value, including both occurrences of an hour when summer time ends.
+  const requestedTime =
+    requestedAt && savedTime && submittedTime?.trim() === toStockholmInputValue(savedTime)
+      ? savedTime
+      : (requestedAt?.toISOString() ?? null)
+  const keptTime = requestedTime ?? savedTime
 
   if (intent === "publish") {
-    return { status: "published", published_at: requestedAt?.toISOString() ?? now.toISOString() }
+    return { status: "published", published_at: requestedTime ?? now.toISOString() }
   }
   if (intent === "unpublish" || current?.status !== "published") {
     return { status: "draft", published_at: keptTime }

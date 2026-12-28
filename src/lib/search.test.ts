@@ -12,6 +12,18 @@ describe("normaliseSearchQuery", () => {
     expect(normaliseSearchQuery("   ")).toBe("")
   })
 
+  it("replaces null characters before sending text to the database", () => {
+    expect(normaliseSearchQuery("gråhäger\0Timsfors")).toBe("gråhäger Timsfors")
+    expect(normaliseSearchQuery("\0")).toBe("")
+  })
+
+  it("keeps the query encodable when the limit falls inside an emoji", () => {
+    const prefix = "a".repeat(99)
+    const fits = `${prefix.slice(1)}🐦`
+    expect(normaliseSearchQuery(`${prefix}🐦`)).toBe(prefix)
+    expect(normaliseSearchQuery(fits)).toBe(fits)
+  })
+
   it("stops a very long query", () => {
     expect(normaliseSearchQuery("a".repeat(500))).toHaveLength(100)
   })

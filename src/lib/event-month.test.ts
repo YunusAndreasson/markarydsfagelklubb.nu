@@ -1,13 +1,26 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  continuingMonths,
   groupByMonth,
   monthKey,
   monthOf,
   monthRange,
+  monthTitle,
+  nearestMonths,
   parseMonthKey,
   shiftMonth,
 } from "./event-month"
+
+it("includes adjacent months touched by an event already on the page", () => {
+  const range = monthRange({ year: 2026, month: 11 })
+  const event = { starts_at: "2026-10-31T16:00:00Z", ends_at: "2026-11-30T23:00:00Z" }
+  expect(continuingMonths([event], range)).toEqual({ previous: "2026-10", next: "2026-12" })
+  expect(continuingMonths([{ ...event, ends_at: "2026-11-30T22:59:59Z" }], range)).toEqual({
+    previous: "2026-10",
+    next: null,
+  })
+})
 
 describe("parseMonthKey", () => {
   it("reads a month page's path segment", () => {
@@ -89,6 +102,35 @@ describe("monthOf", () => {
   })
 })
 
+describe("nearestMonths", () => {
+  it("links the months the nearest events are in, skipping the empty ones between", () => {
+    // Säsongsavslutning on 27 November, the Vinterfågelrally on 3 January: a
+    // December page goes back to November and on to January.
+    expect(nearestMonths("2026-11-27T17:30:00Z", "2027-01-03T07:00:00Z")).toEqual({
+      previous: "2026-11",
+      next: "2027-01",
+    })
+  })
+
+  it("links nothing past the first and the last event", () => {
+    expect(nearestMonths(null, "2026-01-04T07:00:00Z")).toEqual({ previous: null, next: "2026-01" })
+    expect(nearestMonths("2027-01-03T07:00:00Z", null)).toEqual({ previous: "2027-01", next: null })
+    expect(nearestMonths(null, null)).toEqual({ previous: null, next: null })
+  })
+
+  it("names the Swedish month an event starts in", () => {
+    // 23:30 UTC on 31 October is already November in Stockholm.
+    expect(nearestMonths("2026-10-31T23:30:00Z", null).previous).toBe("2026-11")
+  })
+
+  it("never links a month that has no page", () => {
+    expect(nearestMonths("1999-12-31T10:00:00Z", "2101-01-01T10:00:00Z")).toEqual({
+      previous: null,
+      next: null,
+    })
+  })
+})
+
 describe("groupByMonth", () => {
   const at = (starts_at: string) => ({ starts_at })
 
@@ -111,5 +153,12 @@ describe("groupByMonth", () => {
 
   it("has nothing to group in an empty programme", () => {
     expect(groupByMonth([])).toEqual([])
+  })
+})
+
+describe("monthTitle", () => {
+  it("names the month for a heading", () => {
+    expect(monthTitle("2026-10")).toBe("Oktober 2026")
+    expect(monthTitle("2027-01")).toBe("Januari 2027")
   })
 })

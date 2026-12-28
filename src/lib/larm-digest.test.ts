@@ -62,11 +62,33 @@ describe("pageOfDays", () => {
   const on = (id: string, day: number) => larm(id, { observedAt: `2026-10-${day}T12:00:00Z` })
   const cursor = (a: ReturnType<typeof on>) => ({ observedAt: a.observedAt, id: a.id })
 
+  it.each(["older", "newer"] as const)("keeps a complete boundary day when paging %s", (paging) => {
+    const a = on("a", 31)
+    const b = on("b", 30)
+    const page = pageOfDays(
+      {
+        alerts: [a, b],
+        nextObservedAt: paging === "older" ? "2026-10-29T12:00:00Z" : "2026-11-01T12:00:00Z",
+        older: cursor(b),
+        newer: cursor(a),
+      },
+      paging,
+      4
+    )
+    expect(page.days.map((day) => ids(day.items))).toEqual([["a"], ["b"]])
+    expect(page.older).toEqual(cursor(b))
+    expect(page.newer).toEqual(cursor(a))
+  })
+
   it("gives a day cut off at the end to the next page", () => {
     const a = on("a", 31)
     const b = on("b", 30)
     const c = on("c", 29)
-    const page = pageOfDays({ alerts: [a, b, c], older: cursor(c), newer: null }, "older", 4)
+    const page = pageOfDays(
+      { alerts: [a, b, c], nextObservedAt: c.observedAt, older: cursor(c), newer: null },
+      "older",
+      4
+    )
     expect(page.days.map((d) => ids(d.items))).toEqual([["a"], ["b"]])
     expect(page.older).toEqual(cursor(b))
   })
@@ -74,14 +96,22 @@ describe("pageOfDays", () => {
   it("keeps the last day when nothing older exists", () => {
     const a = on("a", 31)
     const b = on("b", 30)
-    const page = pageOfDays({ alerts: [a, b], older: null, newer: null }, "older", 4)
+    const page = pageOfDays(
+      { alerts: [a, b], nextObservedAt: null, older: null, newer: null },
+      "older",
+      4
+    )
     expect(page.days).toHaveLength(2)
     expect(page.older).toBeNull()
   })
 
   it("stops at the day limit and can carry on from there", () => {
     const rows = [on("a", 28), on("b", 27), on("c", 26)]
-    const page = pageOfDays({ alerts: rows, older: null, newer: null }, "older", 2)
+    const page = pageOfDays(
+      { alerts: rows, nextObservedAt: null, older: null, newer: null },
+      "older",
+      2
+    )
     expect(page.days).toHaveLength(2)
     expect(page.older?.id).toBe("b")
   })
@@ -89,7 +119,11 @@ describe("pageOfDays", () => {
   it("keeps a day bigger than the page", () => {
     const a = on("a", 31)
     const b = on("b", 31)
-    const page = pageOfDays({ alerts: [a, b], older: cursor(b), newer: null }, "older", 4)
+    const page = pageOfDays(
+      { alerts: [a, b], nextObservedAt: b.observedAt, older: cursor(b), newer: null },
+      "older",
+      4
+    )
     expect(page.days).toHaveLength(1)
     expect(page.older).toEqual(cursor(b))
   })
@@ -97,21 +131,33 @@ describe("pageOfDays", () => {
   it("cuts the newer end when paging back towards today", () => {
     const a = on("a", 31)
     const b = on("b", 30)
-    const page = pageOfDays({ alerts: [a, b], older: cursor(b), newer: cursor(a) }, "newer", 4)
+    const page = pageOfDays(
+      { alerts: [a, b], nextObservedAt: a.observedAt, older: cursor(b), newer: cursor(a) },
+      "newer",
+      4
+    )
     expect(page.days.map((d) => ids(d.items))).toEqual([["b"]])
     expect(page.newer).toEqual(cursor(b))
   })
 
   it("offers nothing newer once paging back has reached today", () => {
     const rows = [on("a", 31), on("b", 30)]
-    const page = pageOfDays({ alerts: rows, older: cursor(on("b", 30)), newer: null }, "newer", 2)
+    const page = pageOfDays(
+      { alerts: rows, nextObservedAt: null, older: cursor(on("b", 30)), newer: null },
+      "newer",
+      2
+    )
     expect(page.days).toHaveLength(2)
     expect(page.newer).toBeNull()
   })
 
   it("can carry on towards today when the day limit cut the page", () => {
     const rows = [on("a", 31), on("b", 30), on("c", 29)]
-    const page = pageOfDays({ alerts: rows, older: cursor(on("c", 29)), newer: null }, "newer", 2)
+    const page = pageOfDays(
+      { alerts: rows, nextObservedAt: null, older: cursor(on("c", 29)), newer: null },
+      "newer",
+      2
+    )
     expect(page.days.map((d) => ids(d.items))).toEqual([["b"], ["c"]])
     expect(page.newer?.id).toBe("b")
   })

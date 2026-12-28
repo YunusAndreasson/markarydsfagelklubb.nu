@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro"
-import { renderCalendar } from "@/lib/ical"
+import { calendarFeedStart, renderCalendar } from "@/lib/ical"
 import { listEventsForFeed } from "@/lib/public-content"
 
 export const prerender = false
@@ -12,9 +12,6 @@ export const prerender = false
  * It publishes exactly what /kalender publishes: the `to anon` policy is the
  * only filter, so a draft or a scheduled event can't reach a subscriber.
  */
-
-/** A year back, so a new subscriber keeps the season just gone. */
-const MONTHS_BACK = 12
 
 /**
  * The club plans a year at a time and runs a couple of events a month, so this
@@ -40,10 +37,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
   }
 
   const now = new Date()
-  const from = new Date(now)
-  from.setUTCMonth(from.getUTCMonth() - MONTHS_BACK)
-
-  const events = await listEventsForFeed(db, { from, limit: FEED_LIMIT })
+  const events = await listEventsForFeed(db, { from: calendarFeedStart(now), limit: FEED_LIMIT })
   if (!events) {
     return new Response("kalender_unavailable", {
       status: 503,

@@ -4,6 +4,7 @@ import {
   mediaFallbackUrl,
   mediaSrcset,
   srcsetIsSiteMedia,
+  widestMediaCandidate,
 } from "./media"
 
 /**
@@ -56,7 +57,7 @@ function decodeEntities(value: string): string {
 const escapeHtml = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
-function attributesOf(tag: string): Map<string, string> {
+export function attributesOf(tag: string): Map<string, string> {
   const found = new Map<string, string>()
   for (const [, name, value] of tag.matchAll(ATTRIBUTE)) {
     if (name !== undefined && value !== undefined && !found.has(name)) {
@@ -69,21 +70,13 @@ function attributesOf(tag: string): Map<string, string> {
 const positiveInteger = (value: string | undefined): number =>
   value !== undefined && /^\d+$/.test(value) ? Number(value) : 0
 
-/** The widest `480w` descriptor in a srcset, or 0. */
-function widestCandidate(srcset: string): number {
-  let widest = 0
-  for (const candidate of srcset.split(",")) {
-    const match = /\s(\d+)w$/.exec(candidate.trim())
-    if (match) widest = Math.max(widest, Number(match[1]))
-  }
-  return widest
-}
+type BodyPhoto = { image: TeaserImage; start: number; end: number }
 
-/** The site's own images in a stored body, in order, up to `limit`. */
-export function bodyImages(html: string, limit = Number.POSITIVE_INFINITY): TeaserImage[] {
-  const images: TeaserImage[] = []
-  for (const [tag] of html.matchAll(IMG_TAG)) {
-    if (images.length >= limit) break
+function* bodyPhotos(html: string, limit: number): Generator<BodyPhoto> {
+  if (limit <= 0) return
+  let count = 0
+  for (const match of html.matchAll(IMG_TAG)) {
+    const [tag] = match
     const attributes = attributesOf(tag)
     const src = attributes.get("src") ?? ""
     const srcset = attributes.get("srcset") ?? ""
@@ -94,15 +87,24 @@ export function bodyImages(html: string, limit = Number.POSITIVE_INFINITY): Teas
     const width = positiveInteger(attributes.get("width"))
     const height = positiveInteger(attributes.get("height"))
     const known = width > 0 && height > 0
-    images.push({
-      src,
-      srcset,
-      width: known ? width : width || widestCandidate(srcset),
-      height: known ? height : 0,
-      alt: attributes.get("alt") ?? "",
-    })
+    yield {
+      start: match.index,
+      end: match.index + tag.length,
+      image: {
+        src,
+        srcset,
+        width: width || widestMediaCandidate(srcset)?.width || 0,
+        height: known ? height : 0,
+        alt: attributes.get("alt") ?? "",
+      },
+    }
+    if (++count >= limit) return
   }
-  return images
+}
+
+/** The site's own images in a stored body, in order, up to `limit`. */
+export function bodyImages(html: string, limit = Number.POSITIVE_INFINITY): TeaserImage[] {
+  return Array.from(bodyPhotos(html, limit), ({ image }) => image)
 }
 
 export function isHeroWorthy(image: TeaserImage): boolean {
@@ -126,8 +128,16 @@ export function coverImage(cover: MediaImage): TeaserImage {
  */
 export function pickTeaserImage(cover: MediaImage | null, html: string): TeaserImage | null {
   if (cover) return coverImage(cover)
-  const images = bodyImages(html, SCANNED)
-  return images.find(isHeroWorthy) ?? images.find((image) => image.width >= TILE_WIDTH) ?? null
+  return pickBodyPhoto(html)?.image ?? null
+}
+
+function pickBodyPhoto(html: string): BodyPhoto | null {
+  let tile: BodyPhoto | null = null
+  for (const photo of bodyPhotos(html, SCANNED)) {
+    if (isHeroWorthy(photo.image)) return photo
+    if (!tile && photo.image.width >= TILE_WIDTH) tile = photo
+  }
+  return tile
 }
 
 const PARAGRAPH = /<p>([\s\S]*?)<\/p>/g
@@ -231,4 +241,69 @@ export function leadOpening(html: string, title: string, budget = LEAD_BUDGET): 
     paragraphs,
     more: more || photos > 1 || /<(ul|ol|table|iframe|h[2-4]|blockquote)\b/.test(html),
   }
+}
+
+/**
+ * The photo an article opens with (docs/design.md, "Lupen"): the one its lists
+ * show, so the photo a reader taps is the photo they land on.
+ */
+export type Hero = TeaserImage & {
+  /** The figure's caption as stored (sanitized on save), or null. */
+  caption: string | null
+  /** Across margin and text; otherwise at its own width in the text track. */
+  wide: boolean
+}
+
+const FIGURE_OPEN = /<figure\b[^>]*>\s*$/
+const FIGCAPTION = /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/
+const PARAGRAPH_OPEN = /<p\b[^>]*>\s*$/
+const PARAGRAPH_CLOSE = /^\s*(?:<br\s*\/?>\s*)*<\/p>/
+const LINK_OPEN = /<a\b[^>]*>\s*$/
+const LINK_CLOSE = /^\s*<\/a>/
+
+/**
+ * The article's hero and the body without it. A cover leads, as it always has,
+ * and the body is left alone: the import never set a cover the body repeats.
+ * Without one, the photo `pickTeaserImage` chose moves out of the body to the
+ * top, with its caption: its figure, or the bare image and the paragraph that
+ * held nothing else. The body was sanitized on save, so a figure never nests
+ * and its image comes first.
+ */
+export function liftHero(
+  cover: MediaImage | null,
+  html: string
+): { hero: Hero | null; body: string } {
+  if (cover) return { hero: { ...coverImage(cover), caption: null, wide: true }, body: html }
+  const photo = pickBodyPhoto(html)
+  if (!photo) return { hero: null, body: html }
+
+  const { image } = photo
+  let { start, end } = photo
+  let caption: string | null = null
+
+  // Imported photos can have their own link inside the paragraph or figure.
+  const linkOpen = LINK_OPEN.exec(html.slice(0, start))
+  const linkClose = linkOpen ? LINK_CLOSE.exec(html.slice(end)) : null
+  if (linkOpen && linkClose) {
+    start = linkOpen.index
+    end += linkClose[0].length
+  }
+
+  const figureOpen = FIGURE_OPEN.exec(html.slice(0, start))
+  const figureClose = figureOpen ? html.indexOf("</figure>", end) : -1
+  if (figureOpen && figureClose !== -1) {
+    const figure = html.slice(figureOpen.index, figureClose)
+    caption = FIGCAPTION.exec(figure)?.[1]?.trim() || null
+    start = figureOpen.index
+    end = figureClose + "</figure>".length
+  } else {
+    const paragraphOpen = PARAGRAPH_OPEN.exec(html.slice(0, start))
+    const paragraphClose = PARAGRAPH_CLOSE.exec(html.slice(end))
+    if (paragraphOpen && paragraphClose) {
+      start = paragraphOpen.index
+      end += paragraphClose[0].length
+    }
+  }
+  const body = `${html.slice(0, start)}${html.slice(end)}`
+  return { hero: { ...image, caption, wide: isHeroWorthy(image) }, body }
 }

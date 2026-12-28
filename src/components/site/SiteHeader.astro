@@ -1,0 +1,350 @@
+---
+import { ArrowUpRight, ChevronDown, Search } from "lucide-react"
+import logo from "@/assets/logo.webp"
+import logo48 from "@/assets/logo-48.webp"
+import logo96 from "@/assets/logo-96.webp"
+import Appearance from "@/components/site/Appearance.astro"
+import LanguageLinks from "@/components/site/LanguageLinks.astro"
+import SearchForm from "@/components/site/SearchForm.astro"
+import SectionPanel from "@/components/site/SectionPanel.astro"
+import { buttonVariants } from "@/components/ui/button"
+import type { SiteLang } from "@/lib/languages"
+import { isCurrentEntry, type MenuEntry } from "@/lib/page-tree"
+import { isCurrentChild, SEARCH_SHORTCUTS } from "@/lib/site-menu"
+import { cn } from "@/lib/utils"
+
+/**
+ * The site's header (docs/design.md, "Header"). From lg the sections with pages
+ * beneath them (Artiklar, Obsar, Klubben) and Sök open a panel under the bar
+ * instead of costing a page load first. The server renders each as a plain link
+ * to its section page; the script below swaps in the disclosure button beside
+ * it, so without the script the header is the plain row of links it used to be.
+ * Below lg, "Meny" is a `<details>` with the whole menu, and search is one tap
+ * away in the bar.
+ *
+ * The visitor pages (docs/design.md, "Besökare") are a strip above the bar from
+ * md, at the top right where a tourist looks for another language: the bar has
+ * no room for two more words at 1024 or at 360 px, and a second tier inside it
+ * pulled the menu off the name's line. A hairline makes the strip its own band,
+ * and the bar below it is the bar it always was. On a phone the languages are
+ * the first row of the menu, under "Bli medlem".
+ *
+ * The header's `view-transition-name` makes it a stacking context, so the
+ * panels' own z-index only counts inside it. The header itself is `z-20`, or
+ * anything later on the page that is also a stacking context (the photos, which
+ * carry view-transition names) paints over an open panel.
+ */
+interface Props {
+  siteName: string
+  menu: MenuEntry[]
+  joinPath: string
+  /** The page's language, for the language switch. */
+  pageLang: SiteLang
+}
+
+const { siteName, menu, joinPath, pageLang } = Astro.props
+// On a page in another language the header stays Swedish, and says so (WCAG 3.1.2).
+const lang = pageLang === "sv" ? undefined : "sv"
+const { pathname } = Astro.url
+const current = (entry: MenuEntry) => (isCurrentEntry(entry, pathname) ? "page" : undefined)
+const panelId = (entry: MenuEntry) => `meny-${entry.href.slice(1).replace(/[^\w-]/g, "-")}`
+const hasPanel = (entry: MenuEntry) => !entry.external && entry.children.length > 0
+
+const item = "nav-link gap-1 font-medium"
+// A button can't be the current page, so the section it opens is marked with data-current.
+const toggle =
+  "group/toggle nav-link cursor-pointer gap-1 font-medium aria-expanded:text-foreground aria-expanded:underline data-current:text-foreground data-current:underline data-current:decoration-primary data-current:decoration-2"
+const chevron =
+  "size-4 transition-transform group-aria-expanded/toggle:rotate-180 motion-reduce:transition-none"
+---
+
+<header lang={lang} class="relative z-20 border-b [view-transition-name:site-header]" data-site-header>
+  {/* The languages' strip, from md: a band of its own above the bar, so the bar
+      keeps its one centre line (emblem, name, menu, Bli medlem). */}
+  <div class="hidden border-b md:block">
+    <div class="mx-auto flex w-full max-w-page items-center justify-end gap-5 px-4 sm:px-6">
+      <Appearance />
+      <LanguageLinks variant="line" current={pageLang} />
+    </div>
+  </div>
+  <div class="mx-auto flex w-full max-w-page items-center justify-between gap-2 px-4 py-3 sm:gap-6 sm:px-6">
+    <div class="flex min-w-0 items-center gap-2 sm:gap-3">
+      <a href="/" tabindex="-1" aria-hidden="true" class="shrink-0">
+        <img
+          src={logo48.src}
+          srcset={`${logo48.src} 48w, ${logo96.src} 96w, ${logo.src} 144w`}
+          sizes="(min-width: 48rem) 3rem, 2.75rem"
+          width="48"
+          height="48"
+          alt=""
+          class="size-11 md:size-12"
+        />
+      </a>
+      <a href="/" class="font-display text-lg min-[22rem]:text-xl leading-tight font-bold md:text-[1.375rem] lg:whitespace-nowrap">{siteName}</a>
+    </div>
+
+    <div class="flex items-center shrink-0 gap-2 lg:gap-5 xl:gap-8">
+      <nav aria-label="Huvudmeny" class="hidden lg:block">
+        <ul class="flex justify-end gap-x-5 xl:gap-x-6">
+          {
+            menu.map((entry) =>
+              hasPanel(entry) ? (
+                <li>
+                  {/* The chevron is here too, so the link and the button that the
+                      script swaps in after the first paint are the same width:
+                      without it the whole row jumped ~60 px left on every page
+                      load, which Gecko (no view transitions) shows plainly. */}
+                  <a href={entry.href} aria-current={current(entry)} class={item} data-panel-link>
+                    {entry.title}
+                    <ChevronDown aria-hidden="true" className={chevron} />
+                  </a>
+                  <button
+                    type="button"
+                    hidden
+                    aria-expanded="false"
+                    aria-controls={panelId(entry)}
+                    data-current={current(entry) ? "" : undefined}
+                    class={toggle}
+                    data-panel-toggle
+                  >
+                    {entry.title}
+                    <ChevronDown aria-hidden="true" className={chevron} />
+                  </button>
+                  <SectionPanel id={panelId(entry)} entry={entry} pathname={pathname} />
+                </li>
+              ) : (
+                <li>
+                  <a href={entry.href} aria-current={current(entry)} class={item}>
+                    {entry.title}
+                  </a>
+                </li>
+              )
+            )
+          }
+          <li>
+            <a href="/sok" aria-current={pathname === "/sok" ? "page" : undefined} class={item} data-panel-link>
+              <Search aria-hidden="true" className="size-4" />
+              Sök
+            </a>
+            <button
+              type="button"
+              hidden
+              aria-expanded="false"
+              aria-controls="meny-sok"
+              data-current={pathname === "/sok" ? "" : undefined}
+              class={toggle}
+              data-panel-toggle
+              data-search-toggle
+            >
+              <Search aria-hidden="true" className="size-4" />
+              Sök
+            </button>
+            <div id="meny-sok" hidden class="header-panel bg-background absolute inset-x-0 top-full z-20 border-b">
+              <div class="spread mx-auto w-full max-w-page gap-y-4 px-4 pt-6 pb-10 sm:px-6">
+                <p class="in-margin type-item">Sök</p>
+                <SearchForm class="in-text">
+                  <p class="type-caption">
+                    Bland artiklar, sidor och fågellokaler. Tryck <kbd class="font-sans font-semibold">/</kbd> för att söka var du än är.
+                  </p>
+                </SearchForm>
+                <section aria-label="Gå direkt till" class="in-aside flex flex-col gap-1">
+                  <h2 class="type-label">Gå direkt till</h2>
+                  <ul class="grid grid-cols-2 gap-x-5">
+                    {
+                      SEARCH_SHORTCUTS.map((shortcut) => (
+                        <li>
+                          <a href={shortcut.href} class="title-link flex min-h-11 items-center font-medium">
+                            {shortcut.label}
+                          </a>
+                        </li>
+                      ))
+                    }
+                  </ul>
+                </section>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </nav>
+
+      <a href={joinPath} class={cn(buttonVariants(), "focus-strong hidden h-11 px-4 text-base md:inline-flex md:mr-2 lg:mr-0")}>Bli medlem</a>
+
+      <a href="/sok" aria-label="Sök" class="focus-strong flex size-11 items-center justify-center rounded-full border hover:bg-muted lg:hidden">
+        <Search aria-hidden="true" className="size-5" />
+      </a>
+
+      <details data-mobile-menu class="group/menu lg:hidden">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-full border px-3 font-medium group-open/menu:bg-muted sm:px-4 [&::-webkit-details-marker]:hidden">
+          <span class="group-open/menu:hidden">Meny</span>
+          <span class="hidden group-open/menu:inline">Stäng</span>
+        </summary>
+        <nav aria-label="Huvudmeny" class="header-panel bg-background absolute inset-x-0 top-full z-20 border-b px-4 pt-2 pb-6 sm:px-6">
+          <a href={joinPath} class={cn(buttonVariants(), "focus-strong mt-2 mb-3 flex h-12 w-full text-base md:hidden")}>Bli medlem</a>
+          <div class="flex flex-wrap items-center justify-between gap-x-3 border-b md:hidden">
+            <LanguageLinks variant="menu" current={pageLang} />
+            <Appearance />
+          </div>
+          <ul class="flex flex-col">
+            {
+              menu.map((entry) => {
+                // The section's own pages only. Obsar's grouped links (Rapportera på
+                // Artportalen, the five counties) leave the site and pushed Lokaler and
+                // Klubben below the fold; they stay on /obsar and in the desktop panel.
+                const children = entry.children.filter((child) => child.href !== entry.href && !child.group)
+                return (
+                  <li class="relative border-b last:border-b-0">
+                    <a
+                      href={entry.href}
+                      aria-current={pathname === entry.href ? "page" : undefined}
+                      data-current={current(entry) ? "" : undefined}
+                      class:list={[
+                        "flex min-h-12 items-center text-lg font-medium underline-offset-4 data-current:decoration-primary data-current:underline data-current:decoration-2",
+                        children.length > 0 && "mr-12",
+                      ]}
+                    >
+                      {entry.title}
+                    </a>
+                    {children.length > 0 && (
+                      <details open={isCurrentEntry(entry, pathname)} class="group/section">
+                        <summary class="absolute top-0 right-0 flex size-12 cursor-pointer list-none items-center justify-center rounded-full hover:bg-muted [&::-webkit-details-marker]:hidden">
+                          <span class="sr-only">Undersidor för {entry.title}</span>
+                          <ChevronDown aria-hidden="true" className="size-5 transition-transform group-open/section:rotate-180 motion-reduce:transition-none" />
+                        </summary>
+                        <ul class="mb-3 grid border-l-2 border-border pl-4 sm:grid-cols-2 sm:gap-x-6">
+                          {children.map((child) => (
+                            <li>
+                              <a
+                                href={child.href}
+                                aria-current={isCurrentChild(child, entry, pathname) ? "page" : undefined}
+                                class="nav-link gap-1 focus-visible:-outline-offset-2"
+                              >
+                                {child.title}
+                                {child.external && (
+                                  <>
+                                    <ArrowUpRight aria-hidden="true" className="size-4" />
+                                    <span class="sr-only">(annan webbplats)</span>
+                                  </>
+                                )}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </li>
+                )
+              })
+            }
+          </ul>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+
+<style>
+  header :global(.header-panel) {
+    /* The positioned header supplies 100%, including a wrapped club name. */
+    max-block-size: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    @media (width < 64rem) {
+      padding-block-end: max(1.5rem, env(safe-area-inset-bottom));
+    }
+    box-shadow: 0 12px 20px -12px rgb(0 0 0 / 22%);
+  }
+
+  /* Only the nested lists animate. The outer panel floats below the bar. */
+  [data-mobile-menu]::details-content {
+    overflow: visible;
+    transition: none;
+  }
+</style>
+
+<script>
+  /**
+   * The header's panels (docs/design.md, "Header"): the disclosure navigation
+   * pattern. Opened by click or Enter, never hover; one open at a time; Escape
+   * closes and returns focus; a click outside or focus leaving the header closes.
+   * "/" opens search, unless the visitor is typing somewhere already.
+   */
+  const header = document.querySelector<HTMLElement>("[data-site-header]")
+  if (header) {
+    const toggles = [...header.querySelectorAll<HTMLButtonElement>("[data-panel-toggle]")]
+    const search = toggles.find((toggle) => toggle.hasAttribute("data-search-toggle"))
+    const panelOf = (toggle: HTMLButtonElement) =>
+      document.getElementById(toggle.getAttribute("aria-controls") ?? "")
+    const isOpen = (toggle: HTMLButtonElement) => toggle.getAttribute("aria-expanded") === "true"
+    // The phone menu, a <details>: it closes when the panels do, so it doesn't
+    // come back open over a page restored from the back/forward cache.
+    const menu = header.querySelector<HTMLDetailsElement>("[data-mobile-menu]")
+
+    const setOpen = (toggle: HTMLButtonElement, open: boolean) => {
+      toggle.setAttribute("aria-expanded", String(open))
+      const panel = panelOf(toggle)
+      if (panel) panel.hidden = !open
+    }
+    const closeAll = () => {
+      for (const toggle of toggles) {
+        if (isOpen(toggle)) setOpen(toggle, false)
+      }
+      if (menu?.open) menu.open = false
+    }
+    // A zoom or rotation can switch navigation while a panel is open.
+    window.matchMedia("(min-width: 64rem)").addEventListener("change", closeAll)
+    const open = (toggle: HTMLButtonElement) => {
+      closeAll()
+      setOpen(toggle, true)
+      panelOf(toggle)?.querySelector<HTMLInputElement>("input[type=search]")?.focus()
+    }
+
+    for (const toggle of toggles) {
+      const link = toggle.previousElementSibling
+      if (link instanceof HTMLElement && link.hasAttribute("data-panel-link")) link.hidden = true
+      toggle.hidden = false
+      toggle.addEventListener("click", () => (isOpen(toggle) ? setOpen(toggle, false) : open(toggle)))
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || event.isComposing) return
+      if (event.key === "Escape") {
+        const opened = toggles.find(isOpen)
+        if (opened) {
+          setOpen(opened, false)
+          opened.focus()
+        } else if (menu?.open) {
+          menu.open = false
+          menu.querySelector("summary")?.focus()
+        }
+        return
+      }
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select"))) return
+      // /sok has its own field; a second one in the header would be in the way.
+      if (location.pathname === "/sok") {
+        const pageSearch = document.querySelector<HTMLInputElement>("main input[type=search]")
+        if (pageSearch) {
+          event.preventDefault()
+          pageSearch.focus()
+          return
+        }
+      }
+      // Only where the bar shows it (lg up); a phone has no "/" to press.
+      if (!search || search.offsetParent === null) return
+      event.preventDefault()
+      open(search)
+    })
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Node && !header.contains(event.target)) closeAll()
+    })
+    // Only when focus moves somewhere: a click on the panel's own blank space has no relatedTarget.
+    header.addEventListener("focusout", (event) => {
+      if (event.relatedTarget instanceof Node && !header.contains(event.relatedTarget)) closeAll()
+    })
+    // A page restored from the back/forward cache comes back as it was left.
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) closeAll()
+    })
+  }
+</script>

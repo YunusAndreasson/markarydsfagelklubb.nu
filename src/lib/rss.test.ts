@@ -18,6 +18,17 @@ const item: FeedItem = {
 }
 
 describe("renderRss", () => {
+  it("reflects edits to an older item in the channel date and keeps its publication date", () => {
+    const older = {
+      ...item,
+      publishedAt: "2026-06-22T04:39:37Z",
+      updatedAt: "2026-06-24T09:15:00Z",
+    }
+    const xml = renderRss(channel, [item, older])
+    expect(xml).toContain("<lastBuildDate>Wed, 24 Jun 2026 09:15:00 GMT</lastBuildDate>")
+    expect(xml).toContain("<pubDate>Mon, 22 Jun 2026 04:39:37 GMT</pubDate>")
+  })
+
   it("describes the channel, with its own address for readers", () => {
     const xml = renderRss(channel, [item])
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"')).toBe(true)
@@ -67,5 +78,9 @@ describe("escapeXml", () => {
 
   it("drops control characters XML refuses, and keeps tabs and newlines", () => {
     expect(escapeXml("a\u0000b\u000bc\td\ne")).toBe("abc\td\ne")
+  })
+
+  it("mends half an emoji and drops the two non-characters", () => {
+    expect(escapeXml("gök \ud83d!\ufffe")).toBe("gök \ufffd!")
   })
 })

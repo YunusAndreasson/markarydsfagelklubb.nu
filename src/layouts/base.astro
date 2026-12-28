@@ -1,15 +1,21 @@
 ---
-// The document shell every page shares: head, noindex. It queries
+// The document shell every page shares: the head. It queries
 // nothing, so the prerendered 404 can use it at build time. The public header
 // and menu live in site.astro, the admin chrome in admin.astro.
 
 import alegreyaLatin from "@fontsource-variable/alegreya/files/alegreya-latin-wght-normal.woff2"
-import interLatin from "@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2"
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
 import appleTouchIcon from "@/assets/apple-touch-icon.png"
 import icon from "@/assets/icon-64.png"
+import { APP_STORE_ID } from "@/lib/app-stores"
+import appearance from "@/lib/appearance.js?raw"
+import { canonicalUrl as canonicalOf, SITE_ORIGIN } from "@/lib/canonical-host"
+import { type Alternate, ogLocale, type SiteLang } from "@/lib/languages"
+import { type JsonLd, jsonLdText } from "@/lib/structured-data"
 import "@/styles/global.css"
 
 interface Props {
+  publicTheme?: boolean
   title: string
   description?: string
   /**
@@ -17,34 +23,90 @@ interface Props {
    * Root-relative or absolute; made absolute against the request here.
    */
   image?: string
+  /**
+   * The picture when the page has none of its own: site.astro passes the club's
+   * emblem, absolute. Small and square, so the card stays `summary`; only a
+   * photo (`image`) gets the large one.
+   */
+  fallbackImage?: string
   type?: "website" | "article"
+  /** The page's language: Swedish but for the visitor pages (docs/design.md, "Besökare"). */
+  lang?: SiteLang
+  /** The same page in other languages, itself included, for hreflang. */
+  alternates?: readonly Alternate[]
+  /** Safari on iPhone shows the club app's Smart App Banner: the public pages, not the admin. */
+  appBanner?: boolean
+  /** Structured data for the head (schema.org), as one JSON-LD block. */
+  jsonLd?: JsonLd
+  /** False on the 404 and 500: they answer for any address, so they name none. */
+  canonical?: boolean
 }
 
-const { title, description, image, type = "website" } = Astro.props
+const {
+  publicTheme = false,
+  title,
+  description,
+  image,
+  fallbackImage,
+  type = "website",
+  lang = "sv",
+  alternates = [],
+  appBanner = false,
+  jsonLd,
+  canonical = true,
+} = Astro.props
 // Prerendered pages have no request to resolve against, and pass no image.
 const imageUrl = image ? new URL(image, Astro.url).href : null
+const shareImage = imageUrl ?? fallbackImage ?? null
+// hreflang wants absolute URLs, and the canonical ones, as the sitemap lists
+// them: the apex over https, whichever host or scheme the request came on.
+const alternateLinks = alternates.map((one) => ({
+  ...one,
+  url: new URL(one.href, SITE_ORIGIN).href,
+}))
+// The page's one address for search engines (canonical-host.ts). Tracking
+// parameters (?utm_…, ?from=), list cursors (?efter=, ?fore=) and filters fold
+// into it. Every article, species and page is in the sitemap, so none is
+// reachable only through a cursor. Without it, Search Console listed those
+// variants as "Duplicate without user-selected canonical" (2026-11-19).
+const canonicalUrl = canonical ? canonicalOf(Astro.url.pathname) : null
+
+const notAPage = {
+  not: {
+    or: [
+      { href_matches: "/admin*" },
+      { href_matches: "/api/*" },
+      { href_matches: "/larm/bild/*" },
+      { href_matches: "/kalender.ics" },
+      { href_matches: "/feed" },
+      { href_matches: "/sok*" },
+      { selector_matches: "[rel~=nofollow], [download], .photo" },
+    ],
+  },
+}
+const pages = { and: [{ href_matches: "/*" }, notAPage] }
+const SPECULATION_RULES = {
+  prefetch: [{ where: pages, eagerness: "moderate" }],
+  prerender: [{ where: pages, eagerness: "conservative" }],
+}
 ---
 
-<html lang="sv">
+<html lang={lang} data-public={publicTheme || undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {/* The Latin subset carries every Swedish page; the stylesheet only asks
+    {/* The Latin subset carries every page, Swedish, English and German; the stylesheet only asks
         for it once it has downloaded and parsed. Preloading starts it next to
         the CSS, which shortens the swap from the fallback face. It is the
         same hashed file global.css's @font-face points at, so it downloads
         once. Fonts are always fetched in CORS mode, hence `crossorigin`. */}
     <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={alegreyaLatin} as="font" type="font/woff2" crossorigin />
-    {/* Light only (docs/design.md, "Colour"). `only` keeps browsers from
-        darkening the page on their own; theme-color matches the browser's
-        toolbar to the white header. */}
-    <meta name="color-scheme" content="only light" />
+    <meta name="color-scheme" content={publicTheme ? "light dark" : "only light"} />
     <meta name="theme-color" content="#ffffff" />
-    {/* Until the domain cutover: workers.dev must not compete with the live
-        WordPress site in search. Remove together with public/robots.txt. */}
-    <meta name="robots" content="noindex, nofollow" />
+    {publicTheme && <script is:inline set:html={appearance} />}
     {description && <meta name="description" content={description} />}
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
     {/* The club's emblem, as in the header and on the app's icon. Imported, so
         it gets an immutable /_astro/ name and never wakes the Worker. The
         home-screen icon sits on white: iOS fills transparency with black. */}
@@ -54,12 +116,28 @@ const imageUrl = image ? new URL(image, Astro.url).href : null
     <link rel="alternate" type="application/rss+xml" title="Markaryds Fågelklubb" href="/feed" />
     {/* How a link looks when it's shared, in Facebook groups above all. */}
     <meta property="og:site_name" content="Markaryds Fågelklubb" />
-    <meta property="og:locale" content="sv_SE" />
+    <meta property="og:locale" content={ogLocale(lang)} />
+    {
+      alternateLinks
+        .filter((one) => one.lang !== lang)
+        .map((one) => <meta property="og:locale:alternate" content={ogLocale(one.lang)} />)
+    }
+    {alternateLinks.map((one) => <link rel="alternate" hreflang={one.lang} href={one.url} />)}
     <meta property="og:type" content={type} />
     <meta property="og:title" content={title} />
     {description && <meta property="og:description" content={description} />}
-    {imageUrl && <meta property="og:image" content={imageUrl} />}
+    {shareImage && <meta property="og:image" content={shareImage} />}
     <meta name="twitter:card" content={imageUrl ? "summary_large_image" : "summary"} />
+    {appBanner && <meta name="apple-itunes-app" content={`app-id=${APP_STORE_ID}`} />}
+    {/* Escaped so no stored text can close the script element (jsonLdText). */}
+    {jsonLd && <script is:inline type="application/ld+json" set:html={jsonLdText(jsonLd)} />}
+    {/* Pages a reader is about to open, fetched ahead (docs/design.md, "Lupen"):
+        on a hover of about 200 ms, and rendered ahead on the press itself.
+        Chromium only; other browsers ignore it. Public pages are cached for
+        60 s, so the fetched page is the one shown. Left out: the admin, the
+        API, larm photos, the calendar and RSS feeds (downloads, not pages),
+        and search (every query is new). */}
+    <script is:inline type="speculationrules" set:html={JSON.stringify(SPECULATION_RULES)} />
     <title>{title}</title>
   </head>
   <body class="bg-background text-foreground min-h-svh">

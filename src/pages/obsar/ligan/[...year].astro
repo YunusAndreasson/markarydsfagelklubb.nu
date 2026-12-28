@@ -1,0 +1,114 @@
+---
+export const prerender = false
+
+import LeagueRace from "@/components/site/charts/LeagueRace"
+import NotReady from "@/components/site/obsar/NotReady.astro"
+import SourceNote from "@/components/site/obsar/SourceNote.astro"
+import StatTable from "@/components/site/obsar/StatTable.astro"
+import YearStrip from "@/components/site/obsar/YearStrip.astro"
+import PageHeader from "@/components/site/PageHeader.astro"
+import Section from "@/components/site/Section.astro"
+import SiteLayout from "@/layouts/site.astro"
+import { leagueFrames } from "@/lib/charts/league-frames"
+import { obsarStore, readObsarYear } from "@/lib/obsar-data"
+import { arter, parseYearParam } from "@/lib/obsar-stats"
+import { loadNavigation } from "@/lib/public-content"
+import { stockholmIsoDate, stockholmYear } from "@/lib/stockholm-time"
+import { counted } from "@/lib/text"
+
+/**
+ * Ligan (roadmap F6): who has seen the most species in the kommun in a year,
+ * named as Artportalen names them (the user's call, 2026-11-14). It is our
+ * count of Artportalen's open data, so it can differ from Artportalen's own
+ * Observatörsligan by protected sightings; the page says so.
+ */
+
+const { db } = Astro.locals
+if (!db) return new Response(null, { status: 500 })
+const now = new Date()
+const thisYear = stockholmYear(now)
+const param = Astro.params.year
+const year = parseYearParam(param, thisYear)
+if (year === null) return new Response(null, { status: 404 })
+// The dated URL becomes an archive page at New Year.
+if (year === thisYear && param) return Astro.redirect("/obsar/ligan", 302)
+
+const [navigation, data] = await Promise.all([
+  loadNavigation(db),
+  readObsarYear(obsarStore(), year, thisYear),
+])
+if (data === "unavailable") return new Response(null, { status: 503 })
+if (!data) return new Response(null, { status: 404 })
+const { years, stats } = data
+
+const isCurrent = year === thisYear
+const until = isCurrent ? stockholmIsoDate(now) : `${year}-12-31`
+const { dates: frames, runners } = leagueFrames(year, until, stats?.league ?? [])
+const leader = stats?.league[0]
+const artportalenUrl = `https://www.artportalen.se/List/Top/User/F%C3%A5glar/${year}/Kommun/Markaryd`
+const title = `Ligan ${year}`
+/** Shared places print the rank once, as sports tables do. */
+const rows = (stats?.league ?? []).map((one, index, all) => [
+  index > 0 && all[index - 1].species === one.species ? "" : index + 1,
+  one.name,
+  one.species,
+  one.reports,
+])
+---
+
+<SiteLayout
+  title={title}
+  description={`Vem som har sett flest fågelarter i Markaryds kommun ${year}, räknat från Artportalen.`}
+  menu={navigation.menu}
+>
+  <article class="page-stack">
+    <PageHeader
+      wide
+      crumbs={[{ href: "/obsar", label: "Obsar" }]}
+      title={title}
+      ingress={stats &&
+        leader &&
+        `${counted(stats.observerCount, "person", "personer")} har rapporterat fåglar i kommunen ${isCurrent ? "i år" : `under ${year}`}. ${leader.name} ${isCurrent ? "leder" : "vann"} med ${arter(leader.species)}.`}
+    >
+      {years.length > 1 && <YearStrip slot="after" years={years} current={year} base="/obsar/ligan" latest={thisYear} label="Ligan" />}
+    </PageHeader>
+
+    {!stats && <NotReady href={artportalenUrl} />}
+
+    {
+      runners.length >= 3 && (
+        <Section wide id="loppet" title="Året som ett lopp">
+          <Fragment slot="lead">
+            De tolv främsta och hur många arter de hade vecka för vecka. Tryck på knappen för att se året spelas upp.
+          </Fragment>
+          <LeagueRace client:visible year={year} frames={frames} runners={runners} />
+        </Section>
+      )
+    }
+
+    {
+      rows.length > 0 && (
+        <Section wide id="tabell" title="Alla rapportörer" measure>
+          <StatTable
+            columns={[
+              { label: "Plats", hidden: true, muted: true },
+              { label: "Namn", rowHeader: true },
+              { label: "Arter", numeric: true, strong: true },
+              { label: "Rapporter", numeric: true, muted: true },
+            ]}
+            rows={rows}
+          />
+          <p class="type-caption">
+            Räknat från Artportalens öppna data: en art räknas för alla som står med på fyndet. Skyddsklassade fynd ingår inte,
+            så siffrorna kan skilja sig något från{" "}
+            <a href={artportalenUrl} class="link">
+              Artportalens observatörsliga
+            </a>.
+          </p>
+        </Section>
+      )
+    }
+
+    <SourceNote fetchedAt={stats?.fetchedAt} wide />
+  </article>
+</SiteLayout>

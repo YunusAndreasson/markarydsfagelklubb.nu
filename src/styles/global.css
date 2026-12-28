@@ -1,27 +1,27 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-/* The optical-size axis gives large headings Inter's display cut automatically
-   (docs/design.md). +25 KB over the plain variable file for the Latin subset. */
-@import "@fontsource-variable/inter/opsz.css";
+/* Alegreya sets the display headings, so Inter only needs its weight axis
+   for running text, labels and controls. */
+@import "@fontsource-variable/inter/wght.css";
 /* Headings and species names (docs/design.md, "Dagslistan"). Inter stays for
    running text, dates and controls, which keeps the site beside the app. */
 @import "@fontsource-variable/alegreya/wght.css";
 @import "@fontsource-variable/alegreya/wght-italic.css";
 @import "./content.css";
 
-/* The site is light only (2026-10-24). Nothing sets `.dark`, so the `dark:`
-   classes inside the generated shadcn components, and shadcn's own stylesheet,
-   never apply. Keep the line: without it Tailwind's default `dark` variant
-   follows the visitor's OS setting and those classes would switch on. */
+/* Admin stays light even when the OS prefers dark. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+    /* The page's container (docs/design.md, "Uppslaget"): wide enough that the
+       outer margin beside the 38rem measure can hold a print or a fact list. */
+    --container-page: 72rem;
     --font-heading: var(--font-sans);
     --font-display: 'Alegreya Variable', Georgia, serif;
     --color-gran: var(--gran);
     --color-reflex: var(--reflex);
-    --font-sans: 'Inter Variable', sans-serif;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -69,6 +69,15 @@
    the site's own since 2026-10-31, tinted towards the spruce and water of the
    kommun; Gran and Reflex are the site's too (docs/design.md, "Dagslistan"). */
 :root {
+  /* Uppslaget's two fixed tracks: the date margin and the reading measure
+     (about 68 characters). The grid utilities below and content.css's
+     register read these; nothing else writes 7rem or 38rem. */
+  --track-margin: 7rem;
+  --track-text: 38rem;
+  /* The one gutter: between the text and the aside, and between a trio's
+     columns, so a trio's third column is the aside track at full width
+     (docs/design.md, "Spalterna"). */
+  --track-gap: 3rem;
   --background: oklch(1 0 0);
   /* Bläck, 16.7:1 on white. */
   --foreground: #17201d;
@@ -96,11 +105,28 @@
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   /* "Larmrött": the top of the app's rarity ramp (RarityScale 0 and 1 in
-     ../mafk-mobie/src/constants/theme.ts, #C42A20). The app tints a chip with
-     it on every row; the site spends it on the two rarest levels only, as
-     text, so a page of common birds stays quiet. Distinct from --destructive,
-     which means "this will break something". */
+     ../mafk-mobie/src/constants/theme.ts, #C42A20): the rarity word's colour
+     at the two rarest levels. The chip has its own scale below. Distinct from
+     --destructive, which means "this will break something". */
   --rarity: oklch(0.536 0.191 29);
+  /* The rarity chip's scale, 0 (rarest) to 5 (Allmän): the app's RarityScale
+     (../mafk-mobie/src/constants/theme.ts), so a bird reads the same in both
+     places. The hues are the app's; each foreground is a step deeper so the
+     digit clears 4.5:1, and level 5 is the site's own Is and Blyerts. Named
+     apart from --rarity on purpose: surface-gran remaps that one to Reflex,
+     and a chip must keep its colour on any surface. */
+  --rarity-0: #c42a20;
+  --rarity-0-foreground: #fff;
+  --rarity-1: #b0540a;
+  --rarity-1-foreground: #fff;
+  --rarity-2: #f2e1ae;
+  --rarity-2-foreground: #765604;
+  --rarity-3: #e9e2c8;
+  --rarity-3-foreground: #6b5c2e;
+  --rarity-4: #e1e8ed;
+  --rarity-4-foreground: #4f5b66;
+  --rarity-5: #eef3f1;
+  --rarity-5-foreground: #53605b;
   --border: #dde5e1;
   --input: #dde5e1;
   --ring: oklch(0.52 0.13 152);
@@ -119,14 +145,82 @@
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
 }
+/* Only the public shell opts in. Without scripting, follow the device. */
+@custom-variant night {
+  &.dark { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:not([data-appearance]) { @slot; }
+  }
+}
+
+html[data-public] {
+  --action: var(--primary);
+  --muted-foreground: #4e5c56;
+  --border: #d6dfda;
+  --caption-leading: 1.5;
+  --section-size: clamp(1.5625rem, 1.45rem + 0.5vw, 1.75rem);
+  scroll-padding-block: 1rem;
+  --action-hover: #106b38;
+  --field-edge: #798680;
+  --plot: #14302a;
+  --plot-tint: #709789;
+  --plot-band: rgba(201,218,211,0.6);
+  --tile-tone: saturate(0.5) brightness(1.04) contrast(0.94);
+  @variant night {
+    color-scheme: dark;
+    --background: #080b09;
+    --foreground: #f2f5f3;
+    --card: #151816;
+    --card-foreground: var(--foreground);
+    --popover: #191e1b;
+    --popover-foreground: var(--foreground);
+    --primary: #42bd75;
+    --action: #32b364;
+    --action-hover: #4bc47a;
+    --primary-foreground: #06160d;
+    --secondary: #232724;
+    --secondary-foreground: var(--foreground);
+    --muted: #202622;
+    --muted-foreground: #acb9b1;
+    --gran: #102820;
+    --accent: var(--muted);
+    --accent-foreground: var(--foreground);
+    --destructive: #ff7779;
+    --rarity: #ff897d;
+    --rarity-0: #bf352c;
+    --rarity-1: #a64f0e;
+    --rarity-2: #493910;
+    --rarity-2-foreground: #f3d577;
+    --rarity-3: #3a3423;
+    --rarity-3-foreground: #d7c693;
+    --rarity-4: #27343e;
+    --rarity-4-foreground: #bccdd9;
+    --rarity-5: var(--muted);
+    --rarity-5-foreground: var(--muted-foreground);
+    --border: #323c36;
+    --input: #303a34;
+    --field-edge: #65756c;
+    --ring: #56ce88;
+    --plot: #b7dece;
+    --plot-tint: #608f80;
+    --plot-band: rgba(67,105,90,0.4);
+    --tile-tone: invert(1) hue-rotate(180deg) saturate(0.42) brightness(1.18) contrast(0.88);
+  }
+}
+
+/* A solid hover keeps the label legible on both light and dark paper. */
+html[data-public] .bg-primary.text-primary-foreground {
+  background-color: var(--action);
+  &:hover { background-color: var(--action-hover); }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
     @apply font-sans;
-    /* `only` also opts out of forced darkening (Chrome on Android's auto dark
-       theme), which would otherwise repaint a light-only page itself. */
+    /* Prevent automatic darkening in admin and when light is selected. */
     color-scheme: only light;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
@@ -147,13 +241,88 @@
   }
 }
 
+/* Let compound names wrap even when a grid or a flex row sizes to its text. */
+html[data-public] :where(h1, h2, h3, h4, .type-item, .type-latin, .nav-link) {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+html[data-public] :where(a, summary) {
+  transition: color 140ms ease-out, background-color 140ms ease-out;
+  &:active {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* Motion (docs/design.md, "Lupen"): only what answers the reader. Moving between
+   pages crossfades under a header that holds still, and a photo tapped in a list
+   moves to where it sits on its own page (lib/view-transition.ts names both
+   ends). What opens, opens: the phone menu, the folds, the header's panels.
+   Browsers without cross-document view transitions (Gecko, for now) navigate as
+   before, and none of it runs for a reader who asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 180ms;
+  }
+  ::view-transition-group(*.photo) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* A list crops to 3:2 and the page shows the whole photo: fill the moving box
+     rather than stretch either one. */
+  ::view-transition-old(*.photo),
+  ::view-transition-new(*.photo) {
+    height: 100%;
+    object-fit: cover;
+  }
+
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size 180ms ease-out,
+      content-visibility 180ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+
+  .header-panel {
+    transition:
+      opacity 120ms ease-out,
+      translate 120ms ease-out;
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* The public site's type scale (docs/design.md, "Type"). Headings and titles are
    Alegreya, whose small x-height sets a step larger than Inter would. */
 @utility type-display {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: clamp(2.5rem, 1.75rem + 3.2vw, 3.75rem);
-  line-height: 1.04;
+  font-size: clamp(2.125rem, 1.68rem + 2.8vw, 3.5rem);
+  line-height: 1.07;
   letter-spacing: -0.012em;
   font-weight: 700;
   text-wrap: balance;
@@ -161,34 +330,37 @@
 @utility type-title {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: clamp(2.25rem, 1.8rem + 1.8vw, 3rem);
+  font-size: clamp(2rem, 1.65rem + 1.9vw, 3rem);
   line-height: 1.08;
   letter-spacing: -0.008em;
   font-weight: 700;
   text-wrap: balance;
 }
-/* A home-page or end-of-page section: the scale's H2. */
+/* A home-page or end-of-page section: the scale's H2. `pretty`, not
+   `balance`: many of these are whole sentences ("I år har 153 arter …"), and
+   balancing them broke the first line with a third of the measure unused. */
 @utility type-section {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 1.75rem;
+  font-size: var(--section-size, 1.75rem);
   line-height: 1.15;
   font-weight: 700;
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 /* The title of an entry in a list: an article, a larm, an event, a lokal, a
    page. One size for every list, so a section heading always outranks the
-   entries under it. */
+   entries under it. `balance`: a title is one to three lines, and Gecko (the
+   user's Zen) has no `pretty`, so a lone last word stayed on its own line. */
 @utility type-item {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-size: 1.3125rem;
   line-height: 1.25;
   font-weight: 700;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 @utility type-ingress {
-  font-size: 1.1875rem;
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem);
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -198,6 +370,84 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+/* Meta in Blyerts: dates, a note's label, a count, the crumb. The commonest
+   pairing on the site, so it has a name. It reads --muted-foreground, which
+   surface-gran remaps, so it works on a Gran band too. */
+@utility type-label {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+/* The fact a note in the aside states: a place, a day, whom to call, what it
+   costs. One size on every page, a step over body text so it reads first,
+   and Inter at its reading weight, since it is information rather than a
+   title and some facts run to a sentence ("Inte rapporterad än. Brukar …"). */
+@utility type-fact {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 400;
+}
+/* Under a photo: quieter than meta (400, not 500), since a caption runs to
+   several lines. A chart's caption is body text instead: it carries the
+   finding (docs/design.md, "Obsar och statistik"). */
+@utility type-caption {
+  font-size: 0.875rem;
+  line-height: var(--caption-leading, 1.45);
+  font-weight: 400;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+/* A scientific name: Alegreya's italic, as in a field guide. Sets the face
+   only, so it takes the size of the role it sits in (`type-ingress` under a
+   title, `type-caption` in a register). */
+@utility type-latin {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 400;
+}
+/* An entry's title in the aside (an article's "Mer i"): `type-item` a step
+   down, since the aside must never outrank the text beside it. */
+@utility type-item-aside {
+  font-family: var(--font-display);
+  font-variant-numeric: lining-nums;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+/* The club's rarity number as a chip, the app's idiom (RarityBadge): a digit on
+   its level's colour, solid at 0–1 so a rarity shows from across the page, and
+   quiet but stepped from 2 to 5. Inter and tabular figures whatever the heading
+   it sits in is set in. The level comes from `data-level`. */
+@utility rarity-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding-inline: 0.3125rem;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--chip-bg, var(--rarity-5));
+  color: var(--chip-fg, var(--rarity-5-foreground));
+  &[data-level="0"] { --chip-bg: var(--rarity-0); --chip-fg: var(--rarity-0-foreground); }
+  &[data-level="1"] { --chip-bg: var(--rarity-1); --chip-fg: var(--rarity-1-foreground); }
+  &[data-level="2"] { --chip-bg: var(--rarity-2); --chip-fg: var(--rarity-2-foreground); }
+  &[data-level="3"] { --chip-bg: var(--rarity-3); --chip-fg: var(--rarity-3-foreground); }
+  &[data-level="4"] { --chip-bg: var(--rarity-4); --chip-fg: var(--rarity-4-foreground); }
+  /* The pale levels barely differ from white paper, so they get a hairline in
+     their own ink: the chip keeps its shape where the fill can't give it one. */
+  &:not([data-level="0"], [data-level="1"]) {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 24%, transparent);
+  }
+}
 
 /* The tokens on a Gran band: green links and the green focus ring would vanish
    there, so children keep using the semantic classes and read these instead. */
@@ -205,7 +455,7 @@
   background-color: var(--gran);
   color: #fff;
   --foreground: #fff;
-  --muted-foreground: #b7cbc3;
+  --muted-foreground: #c1d3cb;
   --primary: var(--reflex);
   --ring: var(--reflex);
   --border: rgb(255 255 255 / 0.2);
@@ -221,31 +471,221 @@
   margin-block: -0.75rem;
   align-items: center;
   text-underline-offset: 4px;
-  &:hover {
+  &:is(:hover, :focus-visible) {
     color: var(--foreground);
     text-decoration-line: underline;
   }
 }
 
 /* A control whose own focus style is too faint: shadcn's ring is --ring at 30–50%,
-   about 2:1 on white. The same outline as a plain link. */
+   about 2:1 on white. The same outline as a plain link, in place of that ring: both
+   together drew three green lines round the search field. `!important` because the
+   ring is a `focus-visible:ring-*` utility on the same element, and utilities
+   don't promise an order between themselves. */
 @utility focus-strong {
   &:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+    box-shadow: none !important;
   }
 }
 
-/* A green link: an action or a destination standing on its own ("Alla larm",
-   "App Store"), or a link inside a sentence. It looks like a link in body text
-   (content.css) and answers the pointer the same way. A title that is a link
-   stays ink, with a green underline on hover. */
+/* Links, three kinds with one meaning each (docs/design.md, "Colour").
+   `link`: green and underlined, a link inside a sentence. It looks like a link
+   in body text (content.css) and answers the pointer the same way. It takes the
+   sentence's weight. */
 @utility link {
   color: var(--primary);
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.25em;
-  &:hover {
+  text-underline-offset: 0.2em;
+  &:is(:hover, :focus-visible) {
     text-decoration-thickness: 2px;
   }
+}
+/* An action or a destination standing on its own: "Alla larm", "Hela
+   programmet", "Läs hela artikeln". A `link` with a full-size target, as wide
+   as its words. */
+@utility action-link {
+  display: flex;
+  width: fit-content;
+  min-height: 2.75rem;
+  align-items: center;
+  font-weight: 500;
+  color: var(--primary);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  &:is(:hover, :focus-visible) {
+    text-decoration-thickness: 2px;
+  }
+}
+/* A title that is a link (an article, a larm, an event, a lokal) stays ink,
+   with a green underline on hover. */
+@utility title-link {
+  text-decoration-color: var(--primary);
+  text-underline-offset: 4px;
+  &:is(:hover, :focus-visible) {
+    text-decoration-line: underline;
+  }
+}
+/* Navigation: the menu, category tabs, a year strip, a list's order. Blyerts;
+   the current page is ink with a 2 px green underline. */
+@utility nav-link {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--muted-foreground);
+  text-underline-offset: 0.5em;
+  &:is(:hover, :focus-visible) {
+    color: var(--foreground);
+    text-decoration-line: underline;
+  }
+  &[aria-current="page"] {
+    color: var(--foreground);
+    text-decoration-line: underline;
+    text-decoration-color: var(--primary);
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* A photograph and its title lead to the same place. Keep one tab stop. */
+@utility photo-rail {
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 55%, transparent) transparent;
+  & > li:has(a[aria-hidden]:hover, .title-link:focus-visible) .title-link {
+    text-decoration-line: underline;
+  }
+}
+
+@utility dated-list {
+  display: flex;
+  flex-direction: column;
+  --row-space: clamp(1rem, 0.75rem + 1vw, 1.375rem);
+  & > li + li {
+    margin-block-start: var(--row-space);
+    padding-block-start: var(--row-space);
+    border-block-start: 1px solid var(--border);
+  }
+  & > li:has(.title-link:focus-visible, .title-link:hover) time {
+    color: var(--foreground);
+  }
+}
+
+/* Uppslaget, the open notebook (docs/design.md, "Uppslaget"): the site's one grid.
+   A margin for when, the measure for what, and an outer margin (the aside) for
+   where, who and the next step. Pages say where a thing goes with the `in-*`
+   utilities and never how wide it is.
+
+   phone        one track: everything stacks in reading order
+   md           margin 7rem | text (the aside's notes flow in the text track)
+   lg           margin 7rem | text ≤38rem | 3rem | aside ≥14rem, the rest
+
+   The text track gives way before the aside's minimum, so a 1024 px window keeps
+   both. Rows are not shared across sections: each section is its own spread. */
+@utility spread {
+  display: grid;
+  grid-template-columns: [full-start wide-start margin-start text-start aside-start] minmax(0, 1fr) [margin-end text-end aside-end wide-end full-end];
+  @media (width >= 48rem) {
+    grid-template-columns:
+      [full-start wide-start margin-start] var(--track-margin)
+      [margin-end text-start aside-start] minmax(0, var(--track-text))
+      [text-end aside-end wide-end] minmax(0, 1fr)
+      [full-end];
+  }
+  @media (width >= 64rem) {
+    grid-template-columns:
+      [full-start wide-start margin-start] var(--track-margin)
+      [margin-end text-start] minmax(0, var(--track-text))
+      [text-end wide-end] var(--track-gap)
+      [aside-start] minmax(14rem, 1fr)
+      [aside-end full-end];
+  }
+}
+/* A row with a date in the margin, inside a block that is already on the text's
+   left edge (`in-wide`) or alone in the container: margin 7rem | text ≤38rem.
+   The same two tracks as a spread's, without the outer margin.
+
+   Rows line up on their first baseline, so a 14 px date beside a 21 px title
+   (or a margin label beside body text) sits on the title's line in any face,
+   with no hand-tuned offset. A photo in a row has no baseline of its own:
+   give it `self-start`. */
+@utility margined {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: [margin-start text-start] minmax(0, 1fr) [margin-end text-end];
+  @media (width >= 48rem) {
+    grid-template-columns: [margin-start] var(--track-margin) [margin-end text-start] minmax(0, var(--track-text)) [text-end];
+  }
+}
+@utility in-margin {
+  grid-column: margin;
+  min-width: 0;
+}
+@utility in-text {
+  grid-column: text;
+  min-width: 0;
+}
+@utility in-wide {
+  grid-column: wide;
+  min-width: 0;
+}
+@utility in-aside {
+  grid-column: aside;
+  min-width: 0;
+}
+@utility in-full {
+  grid-column: full;
+  min-width: 0;
+}
+/* Things of one kind side by side (docs/design.md, "Spalterna"): the article
+   tiles, the kommun's three bird sections. One column on a phone; from lg, three
+   equal columns on the spread's gutter. At the container's full width (69rem)
+   they fall on the spread's own lines: 3 × 21rem + 2 × 3rem = 69rem, and
+   margin + text + gutter = 7 + 38 + 3 = 48rem = 2 × 21rem + 2 × 3rem, so the
+   third column is the aside track. Narrower, the columns stay equal and the
+   aside takes its minimum, so they drift apart a little. Fewer than three items
+   span columns (`lg:col-span-2`) rather than change the columns, so the lines
+   hold whatever the content. */
+@utility trio {
+  display: grid;
+  @media (width >= 64rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--track-gap);
+  }
+}
+/* From md up, start a block at the text track's edge outside a spread: a
+   section heading over text, a link under a list. A margin, not padding, so a
+   block that also sets `measure` keeps the whole measure. */
+@utility at-text {
+  @media (width >= 48rem) {
+    margin-inline-start: var(--track-margin);
+  }
+}
+/* A page's sections, one rhythm on every page (docs/design.md, "Linjalen"):
+   3rem to 4.5rem between sections, and less under the page's header
+   (`PageHeader`, which marks itself), since a title belongs to what follows
+   it. Margins rather than `gap`, so the header can say how close it sits. */
+@utility page-stack {
+  display: flex;
+  flex-direction: column;
+  --section-gap: clamp(3rem, 2.25rem + 3vw, 4.5rem);
+  --header-gap: clamp(1.75rem, 1.375rem + 1.5vw, 2.5rem);
+  & > * + * {
+    margin-block-start: var(--section-gap);
+  }
+  & > [data-page-header] + * {
+    margin-block-start: var(--header-gap);
+  }
+}
+/* The reading measure. */
+@utility measure {
+  max-width: var(--track-text);
+}
+/* A caption under a figure that spans more than the text track: it follows the
+   figure a little further, to about 80 characters, so a 60rem chart doesn't
+   end in a caption cut off at 38rem. */
+@utility measure-caption {
+  max-width: 44rem;
 }

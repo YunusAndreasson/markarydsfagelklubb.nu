@@ -13,6 +13,7 @@ export type FeedItem = {
   link: string
   /** ISO timestamp. */
   publishedAt: string
+  updatedAt?: string
   /** The opening line, plain text. */
   description: string
   category: string | null
@@ -35,8 +36,11 @@ export type FeedChannel = {
  */
 function withoutControlCharacters(value: string): string {
   let out = ""
-  for (const char of value) {
+  // toWellFormed: a lone surrogate (half an emoji, cut by a paste) is as fatal to
+  // XML as a control character. U+FFFE and U+FFFF aren't characters either.
+  for (const char of value.toWellFormed()) {
     const code = char.codePointAt(0) ?? 0
+    if (code === 0xfffe || code === 0xffff) continue
     if (code >= 0x20 || code === 0x09 || code === 0x0a || code === 0x0d) out += char
   }
   return out
@@ -72,7 +76,13 @@ function renderItem(item: FeedItem): string {
 }
 
 export function renderRss(channel: FeedChannel, items: readonly FeedItem[]): string {
-  const newest = items[0]
+  let lastChange = Number.NEGATIVE_INFINITY
+  for (const item of items) {
+    const published = Date.parse(item.publishedAt)
+    const edited = item.updatedAt ? Date.parse(item.updatedAt) : published
+    if (published > lastChange) lastChange = published
+    if (edited > lastChange) lastChange = edited
+  }
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">',
@@ -82,9 +92,9 @@ export function renderRss(channel: FeedChannel, items: readonly FeedItem[]): str
     element("description", channel.description),
     "<language>sv-SE</language>",
     `<atom:link href="${escapeXml(channel.self)}" rel="self" type="application/rss+xml"/>`,
-    // The newest article's date, not the time of the request: the feed only
-    // changes when an article does, and a reader can tell.
-    newest ? element("lastBuildDate", rssDate(newest.publishedAt)) : null,
+    Number.isFinite(lastChange)
+      ? element("lastBuildDate", new Date(lastChange).toUTCString())
+      : null,
     ...items.map(renderItem),
     "</channel>",
     "</rss>",

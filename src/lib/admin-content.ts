@@ -1,5 +1,6 @@
 import type { PostgrestError } from "@supabase/supabase-js"
 import type { Database } from "./database.types"
+import { readIdentityRows } from "./identity-rows"
 import { type MediaFormat, mediaObjectPath, SITE_MEDIA_BUCKET } from "./media"
 import type { MembershipInput } from "./membership"
 import type { PageRow, PageTree } from "./page-tree"
@@ -19,8 +20,7 @@ export type CategoryRow = Tables["categories"]["Row"]
 export type MediaRow = Tables["media"]["Row"]
 
 export type WriteResult<T = null> =
-  | { ok: true; value: T }
-  | { ok: false; reason: "duplicate" | "in_use" | "failed" }
+  { ok: true; value: T } | { ok: false; reason: "duplicate" | "in_use" | "failed" }
 
 const UNIQUE_VIOLATION = "23505"
 const FOREIGN_KEY_VIOLATION = "23503"
@@ -35,7 +35,7 @@ function failure(context: string, error: PostgrestError): WriteResult<never> {
 /** What a failed write means, in the admin's words. */
 export const WRITE_MESSAGES = {
   failed: "Det gick inte att spara. Försök igen om en stund.",
-  in_use: "Det går inte, eftersom något annat fortfarande hänger ihop med det.",
+  in_use: "Det gick inte, eftersom annat innehåll fortfarande hänvisar till det.",
 } as const
 
 // Articles
@@ -46,13 +46,21 @@ export const WRITE_MESSAGES = {
  */
 export const ADMIN_LIST_LIMIT = 1000
 
-export async function listArticles(supabase: SupabaseServerClient) {
-  return supabase
+export async function listArticles(
+  supabase: SupabaseServerClient,
+  { offset = 0, limit, waitingAt }: { offset?: number; limit: number; waitingAt?: Date }
+) {
+  let query = supabase
     .from("articles")
     .select("id, slug, title, status, published_at, updated_at, categories(name)")
     .order("published_at", { ascending: false, nullsFirst: true })
     .order("id", { ascending: false })
-    .limit(ADMIN_LIST_LIMIT)
+  if (waitingAt) {
+    query = query.or(
+      `status.neq.published,published_at.is.null,published_at.gt."${waitingAt.toISOString()}"`
+    )
+  }
+  return query.range(offset, offset + limit - 1)
 }
 
 export async function loadArticle(supabase: SupabaseServerClient, id: number) {
@@ -92,12 +100,16 @@ export async function deleteArticle(
  * top and last season sinks to the bottom. Drafts included, as everywhere in
  * the admin: RLS decides, not the query.
  */
-export async function listEvents(supabase: SupabaseServerClient) {
+export async function listEvents(
+  supabase: SupabaseServerClient,
+  { offset, limit }: { offset: number; limit: number }
+) {
   return supabase
     .from("events")
     .select("id, slug, title, kind, starts_at, all_day, place, status, published_at")
     .order("starts_at", { ascending: false })
-    .limit(ADMIN_LIST_LIMIT)
+    .order("id", { ascending: false })
+    .range(offset, offset + limit - 1)
 }
 
 export async function loadEvent(supabase: SupabaseServerClient, id: number) {
@@ -130,22 +142,25 @@ export async function deleteEvent(
 // Categories
 
 export async function listCategories(supabase: SupabaseServerClient) {
-  return supabase
-    .from("categories")
-    .select("id, slug, name, sort_order")
-    .order("sort_order")
-    .order("name")
+  return supabase.from("categories").select("*").order("sort_order").order("name")
 }
 
+/**
+ * A new category takes its slug from its name; a saved one keeps its slug, and so
+ * its address, whatever it is renamed to. "Tävlingar" became "Utmaningar" on
+ * 2026-11-18 and stayed at /artiklar/kategori/tavlingar, which a save here
+ * would otherwise have moved and left every link to it dead.
+ */
 export async function saveCategory(
   supabase: SupabaseServerClient,
   id: number | null,
-  values: { name: string; slug: string }
+  values: { name: string; slug: string; description?: string }
 ): Promise<WriteResult> {
+  const { slug, ...changes } = values
   const { error } =
     id === null
       ? await supabase.from("categories").insert(values)
-      : await supabase.from("categories").update(values).eq("id", id)
+      : await supabase.from("categories").update(changes).eq("id", id)
   return error ? failure("save category", error) : { ok: true, value: null }
 }
 
@@ -211,11 +226,15 @@ export type AdminPageRow = PageRow & { status: string; published_at: string | nu
 
 /** Every page and link, drafts included: the admin sees the whole tree. */
 export async function listPageRows(supabase: SupabaseServerClient) {
-  return supabase
-    .from("pages")
-    .select(PAGE_TREE_COLUMNS)
-    .order("sort_order")
-    .overrideTypes<AdminPageRow[], { merge: false }>()
+  return readIdentityRows((after, limit) =>
+    supabase
+      .from("pages")
+      .select(PAGE_TREE_COLUMNS)
+      .gt("id", after)
+      .order("id")
+      .limit(limit)
+      .overrideTypes<AdminPageRow[], { merge: false }>()
+  )
 }
 
 export async function loadPage(supabase: SupabaseServerClient, id: number) {
@@ -278,14 +297,6 @@ export async function movePage(
 
 // Media
 
-export async function listMedia(supabase: SupabaseServerClient) {
-  return supabase
-    .from("media")
-    .select("id, storage_prefix, format, widths, width, height, alt, bytes, created_at")
-    .order("created_at", { ascending: false })
-    .limit(ADMIN_LIST_LIMIT)
-}
-
 /**
  * Remove an image's files, then its row. Files first: a row without files is
  * a broken image, but files without a row would be invisible and never cleaned.
@@ -302,8 +313,13 @@ export async function deleteMedia(
     console.error(`mafk-web: delete media files failed — ${storageError.message}`)
     return { ok: false, reason: "failed" }
   }
-  const { error } = await supabase.from("media").delete().eq("id", media.id)
-  return error ? failure("delete media", error) : { ok: true, value: null }
+  const { data, error } = await supabase.from("media").delete().eq("id", media.id).select("id")
+  if (error) return failure("delete media", error)
+  if (data.length === 0) {
+    console.error("mafk-web: delete media matched no row")
+    return { ok: false, reason: "failed" }
+  }
+  return { ok: true, value: null }
 }
 
 // Membership
@@ -330,6 +346,40 @@ export async function saveMembershipSettings(
   if (error) return failure("save membership settings", error)
   if (!data) {
     console.error("mafk-web: save membership settings matched no row")
+    return { ok: false, reason: "failed" }
+  }
+  return { ok: true, value: null }
+}
+
+// Species (larmlista numbers)
+
+/** Every species with a scientific name, in the app's order. "Olistad art" and "Övrigt" have none. */
+export async function listSpeciesRarity(supabase: SupabaseServerClient) {
+  return supabase
+    .from("species")
+    .select("id, swedish_name, scientific_name, rarity")
+    .neq("scientific_name", "")
+    .order("sort_order")
+    .limit(ADMIN_LIST_LIMIT)
+}
+
+/**
+ * One species' number. `.select()` makes a write RLS refused visible: it
+ * returns no row instead of an error, and that must not read as saved.
+ */
+export async function setSpeciesRarity(
+  supabase: SupabaseServerClient,
+  id: number,
+  rarity: number | null
+): Promise<WriteResult> {
+  const { data, error } = await supabase
+    .from("species")
+    .update({ rarity })
+    .eq("id", id)
+    .select("id")
+  if (error) return failure("set species rarity", error)
+  if (!data || data.length === 0) {
+    console.error(`mafk-web: set species rarity matched no row (id ${id})`)
     return { ok: false, reason: "failed" }
   }
   return { ok: true, value: null }

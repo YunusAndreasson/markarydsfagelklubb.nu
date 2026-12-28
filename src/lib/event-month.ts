@@ -1,4 +1,5 @@
-import { startOfStockholmMonth, stockholmMonthKey } from "./stockholm-time"
+import { formatDate, startOfStockholmMonth, stockholmMonthKey } from "./stockholm-time"
+import { capitalize } from "./text"
 
 /**
  * The calendar's month pages, `/kalender/2026-10`.
@@ -64,6 +65,42 @@ export function isWithinRange({ year }: Month): boolean {
 }
 
 /**
+ * The months a month page links to at its foot: the nearest ones with something
+ * in them, given when the last event before the month and the first after it
+ * begin, or null where there is none. The plain neighbours walked a member
+ * going back through the programme into empty months, one page at a time, all
+ * the way to 2000 (feedback 2026-11-18).
+ */
+export function nearestMonths(
+  latestBefore: string | null,
+  earliestAfter: string | null
+): { previous: string | null; next: string | null } {
+  const key = (start: string | null) => {
+    if (!start) return null
+    const month = stockholmMonthKey(start)
+    // Only a month that has a page: parseMonthKey holds the range.
+    return parseMonthKey(month) ? month : null
+  }
+  return { previous: key(latestBefore), next: key(earliestAfter) }
+}
+
+/** Events already on this page can also put something in a neighbouring month. */
+export function continuingMonths(
+  events: readonly { starts_at: string; ends_at: string | null }[],
+  { start, end }: MonthRange
+): { previous: string | null; next: string | null } {
+  const first = start.getTime()
+  const last = end.getTime()
+  const previous = events.some((event) => Date.parse(event.starts_at) < first)
+    ? new Date(first - 1).toISOString()
+    : null
+  const next = events.some((event) => event.ends_at && Date.parse(event.ends_at) >= last)
+    ? end.toISOString()
+    : null
+  return nearestMonths(previous, next)
+}
+
+/**
  * Split a list already sorted by date into its months, in the order they
  * appear. The upcoming programme prints a heading whenever the month changes,
  * which is where the year comes from — so the rows don't have to repeat it.
@@ -80,4 +117,9 @@ export function groupByMonth<T extends { starts_at: string }>(
     else groups.push({ month, key, events: [event] })
   }
   return groups
+}
+
+/** "2026-10" as a heading or a link: "Oktober 2026". Swedish months are lower case mid-sentence. */
+export function monthTitle(key: string): string {
+  return capitalize(formatDate(`${key}-01T12:00:00Z`, "month"))
 }

@@ -1,6 +1,6 @@
 import type { PublicAlert } from "./alert-dto"
 import { RARITY_WORTH_SAYING } from "./rarity"
-import { startOfStockholmDay } from "./stockholm-time"
+import { stockholmIsoDate } from "./stockholm-time"
 import type { TeaserImage } from "./teaser"
 
 /**
@@ -39,6 +39,30 @@ export function splitFeatured<T extends { image: TeaserImage | null }>(
 }
 
 /**
+ * The articles after the lead (docs/design.md, "Spalterna"). A lead with no
+ * picture of its own (no hero photo, no poster beside it) gets the next story
+ * beside it from lg, so the first screen pairs words with a photo as a photo lead
+ * does: the newest article with a photo, which is also the first tile. The page
+ * shows it beside the lead from lg and as the first tile below, so with a next
+ * story the tiles hold one more, shown only from lg. The rest stay the dated list.
+ */
+export function arrangeArticles<T extends { image: TeaserImage | null }>(
+  rest: T[],
+  leadHasPicture: boolean,
+  tileCount = 3
+): { nextStory: T | null; tiles: T[]; list: T[] } {
+  const { tiles, list } = splitFeatured(rest, leadHasPicture ? tileCount : tileCount + 1)
+  // Posts about one event share photos; a row repeating a tile's photo a few
+  // centimetres below it reads as a mistake, so the row keeps its text only.
+  const shown = tiles.flatMap((tile) => (tile.image?.src ? [tile.image.src] : []))
+  return {
+    nextStory: leadHasPicture ? null : (tiles[0] ?? null),
+    tiles,
+    list: shown.reduce((rows, src) => withoutPhoto(rows, src), list),
+  }
+}
+
+/**
  * An article whose photo is the lead's own loses it here, so one bird doesn't
  * open the page and then the first tile. It stays on the page as text.
  */
@@ -68,9 +92,12 @@ export function latestPrints<T extends { photoUrl: string | null; observedAt: st
   now: Date
 ): T[] {
   const oldest = now.getTime() - PRINT_MAX_AGE_DAYS * 86_400_000
-  return alerts
-    .filter((alert) => alert.photoUrl !== null && new Date(alert.observedAt).getTime() >= oldest)
-    .slice(0, count)
+  const prints: T[] = []
+  for (const alert of alerts) {
+    if (prints.length >= count) break
+    if (alert.photoUrl !== null && Date.parse(alert.observedAt) >= oldest) prints.push(alert)
+  }
+  return prints
 }
 
 /**
@@ -121,17 +148,19 @@ export function buildDayList(
   alerts: Pick<PublicAlert, "id" | "species" | "scientificName" | "rarity" | "observedAt">[],
   now: Date
 ): DayList | null {
-  const birds = alerts.filter((alert) => alert.scientificName !== "")
-  const newest = birds[0]
+  const newest = alerts.find((alert) => alert.scientificName !== "")
   if (!newest) return null
 
-  const dayOf = (value: Date | string) => startOfStockholmDay(value).getTime()
-  const day = dayOf(newest.observedAt)
+  const day = stockholmIsoDate(newest.observedAt)
 
   const seen = new Set<string>()
-  const ofTheDay = birds
-    .filter((alert) => dayOf(alert.observedAt) === day)
-    .filter((alert) => !seen.has(alert.species) && Boolean(seen.add(alert.species)))
+  const ofTheDay: typeof alerts = []
+  for (const alert of alerts) {
+    if (alert.scientificName === "" || seen.has(alert.species)) continue
+    if (stockholmIsoDate(alert.observedAt) !== day) continue
+    seen.add(alert.species)
+    ofTheDay.push(alert)
+  }
   // A stable sort, so each rarity level keeps the feed's newest-first order.
   const species = ofTheDay
     .map((alert) => ({ alert, notable: alert.rarity <= RARITY_WORTH_SAYING }))
@@ -140,7 +169,7 @@ export function buildDayList(
         Number(b.notable) - Number(a.notable) || (b.notable ? a.alert.rarity - b.alert.rarity : 0)
     )
     .map(({ alert, notable }) => ({ name: alert.species, alertId: alert.id, notable }))
-  return { day: newest.observedAt, isToday: day === dayOf(now), species }
+  return { day: newest.observedAt, isToday: day === stockholmIsoDate(now), species }
 }
 
 /** Up to this many species, the band names them all: the names are the news. */

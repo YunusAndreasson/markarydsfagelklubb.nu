@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest"
 
-import { escapeText, type FeedEvent, foldLine, renderCalendar } from "./ical"
+import { calendarFeedStart, escapeText, type FeedEvent, foldLine, renderCalendar } from "./ical"
+
+it("keeps the Stockholm anniversary day, including when it falls on a leap day", () => {
+  expect(calendarFeedStart(new Date("2026-10-03T23:00:00Z")).toISOString()).toBe(
+    "2025-10-03T22:00:00.000Z"
+  )
+  expect(calendarFeedStart(new Date("2028-02-29T12:00:00Z")).toISOString()).toBe(
+    "2027-02-27T23:00:00.000Z"
+  )
+})
 
 const options = { origin: "https://example.test", now: new Date("2026-09-20T08:00:00Z") }
 
