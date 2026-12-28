@@ -69,12 +69,12 @@ that this repo mirrors.
 | Command | What |
 |---|---|
 | `pnpm dev` | Astro dev server |
-| `pnpm preview` | `astro build && wrangler dev`, which serves `public/_headers` and the real Worker. Use it for anything header-, CSP- or routing-related |
-| `pnpm verify` | Biome + `wrangler types` + `astro check` + Vitest + build. **Run it before calling anything done**; CI runs exactly this |
+| `pnpm preview` | Builds, then serves the real Worker and `public/_headers` on http://localhost:8787 (`astro preview`). Use it for anything header-, CSP- or routing-related |
+| `pnpm verify` | Biome + `cf workers types` + `astro check` + Vitest + build. **Run it before calling anything done**; CI runs exactly this |
 | `pnpm check:fix` | Biome autofix |
 | `pnpm test` | Vitest (pure modules in `src/**/*.test.ts`) |
 | `pnpm types:db` | Regenerate `src/lib/database.types.ts` from the shared project (generated: never hand-edit) |
-| `pnpm ship` | **The only deploy path.** Needs a clean `main`; runs verify, `wrangler deploy` (logged-in OAuth), then the smoke test. Only when the user asks |
+| `pnpm ship` | **The only deploy path.** Needs a clean `main`; runs verify, deploys that build with `cf deploy --prebuilt` (logged-in OAuth), then the smoke test. Only when the user asks |
 | `scripts/smoke-test.sh <url>` | Home page + `/api/health` must be ok |
 | `pnpm admin:password <email>` | Set the admin's password. **The user runs it** in their own terminal (hidden prompts); never run it or handle the password yourself |
 
@@ -82,7 +82,7 @@ Production is https://markarydsfagelklubb.nu (the Worker `mafk-web`; its workers
 name redirects there), shipped **from the
 developer's machine only**. CI (`.github/workflows/ci.yml`) runs `pnpm verify`
 on every push and PR and never deploys, so no Cloudflare credential lives in
-GitHub. Don't call `wrangler deploy` directly; `pnpm ship` ties every live
+GitHub. Don't call `cf deploy` directly; `pnpm ship` ties every live
 version to a commit.
 
 ## The shared database — read before touching data
@@ -110,7 +110,7 @@ In short:
 **Supabase keys and auth**
 
 - New API keys only: `sb_publishable_*` goes to the browser and lives in
-  `wrangler.jsonc` `vars`; `sb_secret_*` belongs only in Worker secrets
+  `cloudflare.config.ts`; `sb_secret_*` belongs only in Worker secrets
   (`SUPABASE_SECRET_KEY`, added in step 4 for the larm feed — see
   `docs/shared-database.md`). The publishable key goes on the `apikey` header,
   **never** `Authorization: Bearer`, where Auth would read it as a user JWT.
@@ -129,12 +129,14 @@ In short:
 
 **Platform**
 
-- `wrangler.jsonc` is the **source of truth for bindings**; dashboard config
-  stops applying once it exists. Secrets go through `wrangler secret put`,
-  never the file.
+- `cloudflare.config.ts` is the **source of truth for the Worker's settings**;
+  dashboard config stops applying on the next deploy. It names the secrets
+  (`bindings.secret()`); their values go through
+  `cf workers secrets update <NAME> --worker mafk-web`, never the file.
+- `cf`'s KV commands act on **production** unless you pass `--local`.
 - Bindings come from `import { env } from "cloudflare:workers"`, wrapped in
   `src/lib/worker-env.ts`. `Astro.locals.runtime` was removed.
-- Every page runs the Worker first (`run_worker_first`), and `_redirects` never
+- Every page runs the Worker first (`runWorkerFirst`), and `_redirects` never
   applies to Worker responses, so old-URL redirects live in the Worker (roadmap
   D6).
 - Astro sessions are off (`session: false`) and images compile at build
@@ -209,7 +211,7 @@ club's name, emblem and texts, the members' photos and the sponsors' logos,
 which it doesn't.
 
 - No key in a commit, a doc or a fixture: the Worker's secrets go through
-  `wrangler secret put`, local ones in `.dev.vars`.
+  `cf workers secrets update`, local ones in `.dev.vars`.
 - Anything brought in from elsewhere (an image, font or data) needs a licence
   that lets it be redistributed here, and a line in NOTICE.md.
 - Dependabot opens grouped pull requests weekly. `.github/dependabot.yml` holds
@@ -246,6 +248,6 @@ every design task** (anything visible: pages, layouts, components, on-screen
 copy), and follow its plan → review → build → critique process. Markaryd green and Inter are shared with the app; since 2026-10-31 the site adds
 Alegreya for headings and its own neutrals (`docs/design.md`, "Dagslistan").
 
-The global `cloudflare`, `wrangler`, `workers-best-practices` and `web-perf`
-skills apply too. Prefer retrieval over memory for Astro, Cloudflare and
+The global `cloudflare`, `workers-best-practices` and `web-perf` skills apply
+too. Prefer retrieval over memory for Astro, Cloudflare and
 Supabase APIs, because all three move fast.
