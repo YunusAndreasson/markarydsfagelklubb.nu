@@ -1,6 +1,6 @@
 import { accessSync, readFileSync } from "node:fs"
 
-const assets = new URL("../dist/client/", import.meta.url)
+const assets = new URL("../.cloudflare/output/v1/workers/default/assets/", import.meta.url)
 const html = readFileSync(new URL("404.html", assets), "utf8")
 const fonts = []
 const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1])

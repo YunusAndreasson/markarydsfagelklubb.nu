@@ -14,7 +14,7 @@ declare global {
       db?: SupabasePublicClient
       /**
        * `/admin/*` only: what the admin's islands need to reach Supabase from
-       * the browser. Both values are public (wrangler.jsonc `vars`).
+       * the browser. Both values are public (cloudflare.config.ts).
        */
       supabaseBrowser?: { url: string; publishableKey: string }
       /** Set by the middleware for `/admin/*` only — a fresh client per request. */

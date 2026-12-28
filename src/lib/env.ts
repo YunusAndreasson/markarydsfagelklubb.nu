@@ -19,8 +19,8 @@ type EnvName =
 
 /**
  * What the parsers read. Named here rather than taken from the generated
- * `Cloudflare.Env`, which lists a secret only where a `.dev.vars` holds it, so
- * never in CI.
+ * `Cloudflare.Env`, which calls every secret the config declares a string, also
+ * where none is set.
  */
 export type EnvSource = { readonly [Name in EnvName]?: unknown }
 

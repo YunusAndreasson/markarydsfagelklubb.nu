@@ -22,7 +22,7 @@ import {
 import type { Meta, SosRecord, YearStats } from "./types"
 
 /**
- * The two scheduled jobs (wrangler.jsonc `triggers.crons`, `src/worker.ts`).
+ * The two scheduled jobs (cloudflare.config.ts `triggers`, `src/worker.ts`).
  *
  * SOS allows about 50–60 calls a minute and answers 429 above that. A job
  * never waits that out: it saves how far it got and the next run carries on.

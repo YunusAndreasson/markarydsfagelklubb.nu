@@ -3,13 +3,13 @@
 #
 # Deliberately NOT here:
 # - Deploys. Production ships from a developer machine with `pnpm ship`
-#   (logged-in wrangler), so no Cloudflare credential lives in GitHub.
+#   (logged-in cf), so no Cloudflare credential lives in GitHub.
 # - Database migrations. The Supabase project is shared with the live mobile
 #   app (bird alerts included); `supabase db push` is a human act — see
 #   docs/shared-database.md.
 #
-# No secrets either: the build reads only the public values in wrangler.jsonc,
-# so forks and pull requests from forks run the same job.
+# No secrets either: the build reads only the public values in
+# cloudflare.config.ts, so forks and pull requests from forks run the same job.
 name: CI
 
 on:
@@ -42,7 +42,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Biome, `wrangler types` + `astro check`, Vitest, `astro build`.
+      # Biome, `cf workers types` + `astro check`, Vitest, `astro build`.
       - run: pnpm verify
         env:
-          WRANGLER_SEND_METRICS: 'false'
+          CF_SEND_TELEMETRY: 'false'

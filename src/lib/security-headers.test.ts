@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
+import config from "../../cloudflare.config"
 import { embedFrameSources } from "./embeds"
 import { SUPABASE_ORIGIN } from "./media"
 import { applySecurityHeaders, SECURITY_HEADERS, supabaseConnectOrigins } from "./security-headers"
@@ -85,12 +86,7 @@ describe("content security policy", () => {
 
   it("loads images from the Supabase project the Worker is configured for", () => {
     // The site-media bucket is public at <SUPABASE_URL>/storage/v1/object/public/…
-    const wrangler = readFileSync(
-      fileURLToPath(new URL("../../wrangler.jsonc", import.meta.url)),
-      "utf8"
-    )
-    const configured = wrangler.match(/"SUPABASE_URL":\s*"([^"]+)"/)?.[1]
-    expect(configured && new URL(configured).origin).toBe(SUPABASE_ORIGIN)
+    expect(new URL(config.worker.env.SUPABASE_URL.value).origin).toBe(SUPABASE_ORIGIN)
     expect(cspDirective("img-src")).toContain(SUPABASE_ORIGIN)
   })
 })

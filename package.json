@@ -10,17 +10,17 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro build && wrangler dev",
+    "preview": "astro build && astro preview --port 8787",
     "astro": "astro",
     "check": "biome check .",
     "check:fix": "biome check --write .",
-    "typecheck": "wrangler types && astro check",
+    "typecheck": "cf workers types && astro check",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify": "pnpm check && pnpm typecheck && pnpm test && pnpm build && node scripts/check-font-preloads.mjs",
     "ship": "bash scripts/ship.sh",
     "types:db": "supabase gen types typescript --project-id zgnmajovyqibgxlcomvb > src/lib/database.types.ts && biome format --write src/lib/database.types.ts",
-    "types:cf": "wrangler types",
+    "types:cf": "cf workers types",
     "obsar:seed": "tsx scripts/obsar-seed.ts",
     "admin:password": "node scripts/set-admin-password.mjs",
     "wp-import": "tsx scripts/wp-import/index.ts",
@@ -28,7 +28,7 @@
     "wp-import:redirects": "tsx scripts/wp-import/write-redirects.ts"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.11",
+    "@astrojs/cloudflare": "^15.0.0",
     "@astrojs/react": "^7.1.11",
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/alegreya": "^5.3.1",
@@ -66,12 +66,12 @@
     "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.12",
     "@types/sanitize-html": "^2.16.2",
+    "cf": "^1.4.0",
     "fast-xml-parser": "^5.12.2",
     "happy-dom": "21.0.4",
     "sharp": "^0.35.6",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.177.0"
+    "vitest": "^5.1.2"
   }
 }

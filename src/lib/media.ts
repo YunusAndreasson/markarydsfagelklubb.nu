@@ -7,7 +7,7 @@
 /**
  * The Supabase project's origin, which serves the public bucket. Hard-coded
  * because the CSP in public/_headers has to name it too; a test checks it
- * against `SUPABASE_URL` in wrangler.jsonc.
+ * against `SUPABASE_URL` in cloudflare.config.ts.
  */
 export const SUPABASE_ORIGIN = "https://zgnmajovyqibgxlcomvb.supabase.co"
 

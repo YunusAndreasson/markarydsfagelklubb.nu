@@ -6,8 +6,9 @@ import { slashedOldPath } from "@/lib/wp-redirects"
 
 /**
  * The Worker: Astro's handler for requests, plus the scheduled jobs that read
- * Artportalen into KV (docs/roadmap.md, step 10). `wrangler.jsonc` `main`
- * points here, and its `triggers.crons` must list the same two expressions.
+ * Artportalen into KV (docs/roadmap.md, step 10). `cloudflare.config.ts`
+ * `entrypoint` points here, and its `triggers` must list the same two
+ * expressions.
  */
 export default {
   /**

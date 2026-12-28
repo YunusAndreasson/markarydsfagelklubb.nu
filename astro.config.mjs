@@ -44,7 +44,7 @@ export default defineConfig({
 /**
  * Dev only. `astro dev` points a component's <script> at its absolute file path
  * (`/home/…/src/components/site/SiteHeader.astro?astro&type=script…`), not at
- * `/src/…`. `run_worker_first` sends every path but Vite's own to the Worker,
+ * `/src/…`. `runWorkerFirst` sends every path but Vite's own to the Worker,
  * which 404s it, so in dev the header's section panels and the photo viewer
  * never ran. Rewriting that path to Vite's `/@fs/` form, which is excluded,
  * lets Vite serve it. Builds inline or bundle these scripts and never see it.
