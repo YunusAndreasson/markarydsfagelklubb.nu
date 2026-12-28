@@ -16,3 +16,8 @@ allowBuilds:
 overrides:
   '@emnapi/core': 1.11.3
   '@emnapi/runtime': 1.11.3
+  # Security fixes that exist only a major above what svgo 4.1 (through Astro)
+  # asks for; css-select 7 brings the patched domutils 4.1. Drop both once svgo's
+  # own ranges reach css-what 8.1.
+  svgo>css-select: ^7.0.0
+  svgo>css-what: ^8.1.0
