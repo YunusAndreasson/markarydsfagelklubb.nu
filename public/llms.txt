@@ -1,0 +1,25 @@
+# Markaryds Fågelklubb
+
+> Markaryds Fågelklubb samlar fågelskådare i Markaryds kommun i Småland. Här finns utflyktsprogram, lokala fågelobservationer och vägledning till fågellokaler.
+
+Ange plats och observationsdatum när du hänvisar till en observation. Skilj på en planerad utflykt och en rapport från en genomförd utflykt.
+
+## Fågelskådning i Markaryd
+
+- [Startsida](https://markarydsfagelklubb.nu/): Nyheter och aktuella aktiviteter.
+- [Fågellokaler](https://markarydsfagelklubb.nu/lokaler): Hitta platser att besöka i kommunen.
+- [Observationer](https://markarydsfagelklubb.nu/obsar): Lokala fågelobservationer och artlistor.
+- [Program](https://markarydsfagelklubb.nu/kalender): Datum och information om klubbens aktiviteter.
+- [Artiklar](https://markarydsfagelklubb.nu/artiklar): Utflyktsrapporter och nyheter från klubben.
+
+## Föreningen
+
+- [Om föreningen](https://markarydsfagelklubb.nu/om-foreningen)
+- [Medlemskap](https://markarydsfagelklubb.nu/om-foreningen/medlemskap)
+- [English](https://markarydsfagelklubb.nu/en): Information for visitors.
+- [Deutsch](https://markarydsfagelklubb.nu/de): Informationen für Besucher.
+
+## Optional
+
+- [Nyhetsflöde](https://markarydsfagelklubb.nu/feed)
+- [Webbplatskarta](https://markarydsfagelklubb.nu/sitemap.xml)

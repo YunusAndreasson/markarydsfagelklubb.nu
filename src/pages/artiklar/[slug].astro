@@ -41,11 +41,17 @@ const more = withoutPhoto(
   (related?.articles ?? []).filter((other) => other.id !== article.id),
   ownPhoto
 ).slice(0, 3)
+// Separate the three reports in search while preserving the published headlines.
+const reportTitles: Record<string, string> = {
+  "smalandsrallyt-2026": "Smålandsrallyt 2026 – 48 arter på lördagen",
+  "smalandsrallyt-2026-2": "Smålandsrallyt 2026 – preliminärt 57 arter",
+  "smalandsrallyt-2026-3": "Smålandsrallyt 2026 – rapport från hela helgen",
+}
 const jsonLd = [articleNode(article, canonicalUrl(Astro.url.pathname), ownPhoto ?? null)]
 ---
 
 <SiteLayout
-  title={article.title}
+  title={article.title === "Smålandsrallyt 2026" ? (reportTitles[slug] ?? article.title) : article.title}
   description={article.excerpt || teaserText(article.body_html, article.title) || undefined}
   image={ownPhoto}
   type="article"

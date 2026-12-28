@@ -24,10 +24,10 @@ const { class: className, sentence = true } = Astro.props
 <div class:list={["flex flex-col gap-1", className]}>
   {sentence && <p class="text-muted-foreground text-pretty">Ladda ner klubbens app, så kan du själv larma och få larmen direkt i mobilen.</p>}
   <div class="flex flex-wrap items-center gap-x-3">
-    <a href={APP_STORE_URL} class="flex min-h-11 items-center">
+    <a data-app-store href={APP_STORE_URL} class="flex min-h-11 items-center">
       <img src={appStoreBadge.src} width="120" height="40" alt="Hämta i App Store" loading="lazy" class="h-10 w-auto" />
     </a>
-    <a href={GOOGLE_PLAY_URL} class="flex min-h-11 items-center">
+    <a data-app-store href={GOOGLE_PLAY_URL} class="flex min-h-11 items-center">
       <img
         src={googlePlayBadge135.src}
         srcset={`${googlePlayBadge135.src} 135w, ${googlePlayBadge270.src} 270w, ${googlePlayBadge.src} 646w`}
@@ -41,3 +41,12 @@ const { class: className, sentence = true } = Astro.props
     </a>
   </div>
 </div>
+
+<script>
+  import { campaignLink } from "@/lib/campaign-link"
+
+  // The HTML is cached across visitors. Change only this document's badges.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-app-store]")) {
+    link.href = campaignLink(link.href, location.search)
+  }
+</script>
