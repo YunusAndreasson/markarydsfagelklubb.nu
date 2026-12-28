@@ -63,7 +63,7 @@ describe("the secret key's blast radius", () => {
   it("is read only by routes that opt out of prerendering", () => {
     // `astro build` prerenders inside workerd with .dev.vars loaded, so a
     // prerendered larm page would read the real key on a developer's machine
-    // and bake member data into dist/ as a public static asset.
+    // and bake member data into the build as a public static asset.
     const routes = files.filter(
       (file) => file.startsWith("pages/") && READS_LARM.test(source(file))
     )

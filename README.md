@@ -95,7 +95,7 @@ pnpm dev        # http://localhost:4324
 ```
 
 The dev server reads the club's live database with the publishable key, which
-is public and lives in `wrangler.jsonc`, so most pages need no setup. Larm
+is public and lives in `cloudflare.config.ts`, so most pages need no setup. Larm
 are read with a Worker secret that only the deployed site holds, so locally
 the home page leaves out its larm band, and Larm and Lokaler show the error
 page. The Obsar pages read local KV, which `pnpm obsar:seed` fills if you have

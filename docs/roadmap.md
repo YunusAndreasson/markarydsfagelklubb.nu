@@ -665,7 +665,7 @@ Each lists the agenda item, the proposed shape, dependencies and open questions.
   `secret-key-scope.test.ts` fails the build if that stops being true, if an
   island reaches it, or if a larm route forgets `prerender = false` — which
   matters because `astro build` prerenders inside workerd with `.dev.vars`
-  loaded, so a prerendered larm page would bake member data into `dist/`.
+  loaded, so a prerendered larm page would bake member data into the build.
 - `alert-dto.test.ts` pins the published field set and the `select` string, and
   asserts that sentinel values for user id, `image_path` and the coordinates
   don't survive `JSON.stringify`.

@@ -24,7 +24,7 @@ import { readAlertsEnv } from "./worker-env"
  *    does forgets `export const prerender = false`. That last one matters:
  *    `astro build` prerenders inside workerd with `.dev.vars` loaded, so a
  *    prerendered larm page would read the real key on a developer's machine
- *    and bake member data into `dist/` as a public asset.
+ *    and bake member data into the build as a public asset.
  *
  * It also imports `cloudflare:workers` transitively, so a client bundle that
  * pulled it in would fail to resolve rather than ship.

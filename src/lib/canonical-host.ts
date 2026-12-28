@@ -27,8 +27,7 @@ const OTHER_HOSTS: ReadonlySet<string> = new Set([
 /**
  * The scheme the visitor used, as Cloudflare's edge reports it: `CF-Visitor`
  * (`{"scheme":"http"}`), else `X-Forwarded-Proto`. Null when neither is there,
- * as under `wrangler dev`, which rewrites every local request to
- * `http://markarydsfagelklubb.nu/…` and so must not be sent to https.
+ * as in a local run, whose plain http must not be sent to https.
  */
 export function visitorScheme(headers: Headers): string | null {
   const visitor = headers.get("cf-visitor")

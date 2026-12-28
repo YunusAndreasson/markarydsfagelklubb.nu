@@ -35,7 +35,7 @@ describe("canonicalRedirect", () => {
     )
   })
 
-  it("serves the apex over http when the edge reports no scheme (wrangler dev)", () => {
+  it("serves the apex over http when the edge reports no scheme (a local run)", () => {
     expect(canonicalRedirect(new URL("http://markarydsfagelklubb.nu/artiklar"))).toBeNull()
     expect(canonicalRedirect(new URL("http://markarydsfagelklubb.nu/"), null)).toBeNull()
   })

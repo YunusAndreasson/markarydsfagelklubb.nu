@@ -54,7 +54,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const result = readServerEnv()
   if (!result.ok) {
     // Name the offending variables in the log, never in the response body.
-    // Joined into the message: wrangler's console formatter truncates objects.
+    // Joined into the message: a log viewer may truncate an object.
     console.error(`mafk-web: server_misconfigured — ${result.problems.join("; ")}`)
     return applySecurityHeaders(plainResponse("server_misconfigured", 500))
   }

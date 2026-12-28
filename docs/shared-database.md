@@ -103,19 +103,20 @@ The public larm feed publishes data from `alerts`, `observations`, `species`,
 `locations` and `profiles`. **None of those is readable anonymously and their RLS
 is not ours to change**, so the Worker reads them with a Supabase **secret key**
 (`SUPABASE_SECRET_KEY`, an `sb_secret_*` value) — set with
-`wrangler secret put`, and locally in `.dev.vars`. Never in `wrangler.jsonc`.
-It replaced the retired app's leftover secret of the same name.
+`cf workers secrets update SUPABASE_SECRET_KEY --worker mafk-web`, and locally in
+`.dev.vars`. `cloudflare.config.ts` names it (`bindings.secret()`) and never holds
+its value. It replaced the retired app's leftover secret of the same name.
 
-Two ways of getting that value **look like they work and do not**:
+One way of getting that value **looks like it works and does not**:
 
 - `supabase projects api-keys` returns the secret **masked** — truncated and
   ending in `·` (U+00B7). It passes the `sb_secret_*` check and then fails every
   query with "Invalid API key". `scripts/set-admin-password.mjs` rejects it for
   exactly this reason; that guard is correct. Take the value from the dashboard.
-- `wrangler secret put` run without a TTY reads EOF and **uploads an empty
-  string**, reporting success. The Worker then logs
-  `SUPABASE_SECRET_KEY is missing`. Run it in a real terminal and check it
-  prints `Enter a secret value:`.
+
+Run the update in a real terminal, where `cf` masks what you type; a value given
+as `--text` ends up in the shell's history. Without a value `cf` stops with an
+error (Wrangler uploaded an empty string and called it a success).
 
 That key **bypasses RLS on this whole database**: every member's phone number,
 every observation and every private storage object. What contains it:
@@ -130,7 +131,7 @@ every observation and every private storage object. What contains it:
   if anything else reaches the key, if a React island does, or if a larm route
   omits `prerender = false` — `astro build` prerenders inside workerd with
   `.dev.vars` loaded, so a prerendered larm page would read the real key on a
-  developer's machine and write member data into `dist/` as a public asset.
+  developer's machine and write member data into the build as a public asset.
   `alert-dto.test.ts` pins the published fields and the `select` string, and
   asserts that sentinel values for a user id, `image_path` and the row's raw
   coordinates don't survive serialisation. **Since 2026-11-14 the position is
