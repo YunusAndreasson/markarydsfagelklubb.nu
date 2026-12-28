@@ -4,7 +4,7 @@
  * nightly backfill. It runs the same jobs as the Worker's cron, but waits out
  * SOS's rate limit instead of stopping.
  *
- *   pnpm obsar:seed            # everything, about three minutes
+ *   pnpm obsar:seed            # everything, about six minutes
  *   pnpm obsar:seed --fast     # only the newest sightings and this year
  *   pnpm obsar:seed --remote   # everything, into PRODUCTION's namespace
  *
@@ -20,6 +20,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import config from "../cloudflare.config"
 import { createClient } from "../src/lib/artportalen/client"
 import { runFast, runNightly } from "../src/lib/artportalen/jobs"
 import type { Kv } from "../src/lib/artportalen/store"
@@ -74,6 +75,14 @@ if (remote && process.argv.includes("--fast")) {
   process.exit(1)
 }
 
+const namespace = config.worker.env.OBSAR.id
+if (!namespace) {
+  console.error(
+    "The OBSAR binding in cloudflare.config.ts has no id, so there is nowhere to write."
+  )
+  process.exit(1)
+}
+
 const client = createClient(apiKey(), patientFetch)
 const started = Date.now()
 
@@ -99,24 +108,23 @@ console.log(
   `${client.calls} calls in ${Math.round((Date.now() - started) / 1000)}s, ${data.size} keys`
 )
 
+// One key at a time: `cf kv keys bulk-put` takes its pairs only as an argument,
+// and one value alone is longer than an argument may be. A run that stops
+// half-way leaves whole values, old and new, as the jobs themselves do.
+// `cf` writes to PRODUCTION unless it is told `--local`.
+const target = ["--namespace-id", namespace, ...(remote ? [] : ["--local"])]
 const dir = mkdtempSync(join(tmpdir(), "obsar-seed-"))
-const file = join(dir, "bulk.json")
-writeFileSync(file, JSON.stringify([...data].map(([key, value]) => ({ key, value }))))
-execFileSync(
-  "pnpm",
-  [
-    "exec",
-    "wrangler",
-    "kv",
-    "bulk",
-    "put",
-    file,
-    "--binding",
-    "OBSAR",
-    remote ? "--remote" : "--local",
-  ],
-  {
-    stdio: "inherit",
+const file = join(dir, "value.json")
+let written = 0
+try {
+  for (const [key, value] of data) {
+    writeFileSync(file, value)
+    execFileSync("pnpm", ["exec", "cf", "kv", "keys", "put", key, "--file", file, ...target], {
+      stdio: ["ignore", "ignore", "inherit"],
+    })
+    written++
   }
-)
-rmSync(dir, { recursive: true })
+} finally {
+  rmSync(dir, { recursive: true })
+  console.log(`${written} of ${data.size} keys written to ${remote ? "production" : "local"} KV`)
+}
