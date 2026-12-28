@@ -12,6 +12,14 @@ curl_opts=(--fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-er
 curl "${curl_opts[@]}" --output /dev/null "$base/"
 echo "ok  $base/"
 
+# A browser must not keep a missing file as missing: it can be there when the deploy has spread.
+missing=$(curl --silent --show-error --max-time 20 --head "$base/_astro/no-such-file.js" | tr -d '\r')
+if [[ "$missing" != *" 404"* || "$missing" == *immutable* ]]; then
+  echo "$base/_astro/no-such-file.js isn't a short-lived 404" >&2
+  exit 1
+fi
+echo "ok  $base/_astro/no-such-file.js → 404, not kept"
+
 health=$(curl "${curl_opts[@]}" "$base/api/health")
 echo "    $base/api/health → $health"
 if [[ "$health" != *'"status":"ok"'* ]]; then

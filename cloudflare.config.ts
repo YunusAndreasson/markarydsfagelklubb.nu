@@ -42,36 +42,17 @@ export default defineConfig({
     previewUrls: false,
 
     assets: {
-      // Astro emits a real 404.html. This is the SSG mode — NOT
-      // "single-page-application", which would 200 every unmatched path.
-      notFoundHandling: "404-page",
-
-      // ARRAY form on purpose. `runWorkerFirst: true` would also route the
-      // scripts, styles and fonts through the Worker, burning the free-tier
-      // invocation budget on files that never change.
+      // No `notFoundHandling`: Cloudflare would then answer a missing file itself,
+      // with the caching of its address, so a browser that asked for an /_astro/
+      // file while a deploy spread kept it as missing for a year. Without it, every
+      // address that isn't a file runs the Worker, which answers with the 404.
       //
-      // Every page is server-rendered from the database since step 3
-      // (docs/roadmap.md, D4), so every path runs the Worker first, except the
-      // static files, which stay free and unlimited. `!` patterns win over the
-      // rest, regardless of order (at most 100 entries). A new file in public/
-      // needs an exclusion here (static-files.test.ts).
-      //
-      // The prerendered 404 needs no exclusion: the adapter serves it from the
-      // assets when no route matches.
-      //
-      // `astro dev` applies this list too, so "/*" would send Vite's own files to
-      // the Worker, where they 404: no CSS, fonts, images or islands in dev. The
-      // last four exclusions are for those; no built page lives under them.
-      runWorkerFirst: [
-        "/*",
-        "!/_astro/*",
-        "!/robots.txt",
-        "!/llms.txt",
-        "!/@*",
-        "!/src/*",
-        "!/node_modules/*",
-        "!/.astro/*",
-      ],
+      // Files are answered first and never run the Worker, so they stay free and
+      // unlimited. Pages are server-rendered (docs/roadmap.md, D4) and aren't files,
+      // except the prerendered ones. Those are listed here, so that they too get the
+      // Worker's redirect from www and http. No `!` patterns: a missing file under
+      // one never reaches the Worker. static-files.test.ts checks all of this.
+      runWorkerFirst: ["/404*", "/500*", "/om-foreningen/*"],
     },
 
     env: {

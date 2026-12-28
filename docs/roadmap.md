@@ -331,7 +331,10 @@ app's photos, which stay in `user-uploads`.
   exclusion for each static file or folder. It accepts `!` patterns, which take
   precedence, and at most 100 entries. The alternative, fixed SSR prefixes
   (`/artiklar/*`, `/sidor/*`) with everything else static, would have forced
-  pages under a prefix and the menu into code.
+  pages under a prefix and the menu into code. *Changed 2026-12-28:* files first
+  and no `notFoundHandling`, so everything that isn't a file runs the Worker and
+  only the prerendered pages are listed; a missing `/_astro/` file was cached as
+  missing for a year.
 - **Consequence for redirects:** Cloudflare applies `_redirects` only to
   requests served as assets, **never to requests the Worker serves**. The old
   URLs are therefore redirected by the Worker (see D6).

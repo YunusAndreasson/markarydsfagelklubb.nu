@@ -136,7 +136,9 @@ In short:
 - `cf`'s KV commands act on **production** unless you pass `--local`.
 - Bindings come from `import { env } from "cloudflare:workers"`, wrapped in
   `src/lib/worker-env.ts`. `Astro.locals.runtime` was removed.
-- Every page runs the Worker first (`runWorkerFirst`), and `_redirects` never
+- Files are served without the Worker; everything else, a missing file too, runs
+  it (never set `notFoundHandling`: browsers then keep a missing `/_astro/` file
+  for a year). A prerendered page needs a `runWorkerFirst` entry. `_redirects` never
   applies to Worker responses, so old-URL redirects live in the Worker (roadmap
   D6).
 - Astro sessions are off (`session: false`) and images compile at build
