@@ -38,7 +38,16 @@
   },
   "linter": {
     "enabled": true,
-    "rules": { "preset": "recommended" }
+    "rules": {
+      "preset": "recommended",
+      "nursery": {
+        // A promise nobody awaits fails after the Worker has answered, so the
+        // reader sees success and the error reaches no one. Use `void` where
+        // that is meant. Biome doesn't see supabase-js queries, which are
+        // thenables rather than promises, so an un-awaited one still passes.
+        "noFloatingPromises": "error"
+      }
+    }
   },
   "assist": {
     "actions": { "source": { "organizeImports": "on" } }
