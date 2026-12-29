@@ -70,7 +70,7 @@ that this repo mirrors.
 |---|---|
 | `pnpm dev` | Astro dev server |
 | `pnpm preview` | Builds, then serves the real Worker and `public/_headers` on http://localhost:8787 (`astro preview`). Use it for anything header-, CSP- or routing-related |
-| `pnpm verify` | Biome + `cf workers types` + `astro check` + Vitest + build. **Run it before calling anything done**; CI runs exactly this |
+| `pnpm verify` | Biome + knip (unused files, exports, packages) + `cf workers types` + `astro check` + Vitest + build. **Run it before calling anything done**; CI runs exactly this |
 | `pnpm check:fix` | Biome autofix |
 | `pnpm test` | Vitest (pure modules in `src/**/*.test.ts`) |
 | `pnpm types:db` | Regenerate `src/lib/database.types.ts` from the shared project (generated: never hand-edit) |

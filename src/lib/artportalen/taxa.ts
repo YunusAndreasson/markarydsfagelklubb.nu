@@ -33,7 +33,7 @@ const STILL_HERE_FROM = 352
  * has not left: it has stopped singing (ärtsångare's fall silent in late June).
  * Its departure is unknown rather than wrong, so it gets none.
  */
-export const LEAVES_FROM = 213
+const LEAVES_FROM = 213
 
 /** The year's non-empty week bins, as `[week, reports]`. */
 export function sparseWeeks(weeks: readonly number[]): [number, number][] {
@@ -122,7 +122,7 @@ export function seasonWindow(indexYears: readonly number[], thisYear: number): n
  * guest, here when the year begins, gone in summer, back in autumn (sädgås);
  * its arrival is the autumn return and its departure the spring leaving.
  */
-export type SeasonKind = "summer" | "winter"
+type SeasonKind = "summer" | "winter"
 
 export type Typical = {
   arrival: number | null
@@ -144,7 +144,7 @@ export type Typical = {
  * first reported in June most years hasn't come then, it has started to be
  * heard: hornuggla, a resident, is found by its begging young.
  */
-export const LATEST_ARRIVAL = 156
+const LATEST_ARRIVAL = 156
 
 /** At most this share of the years with the bird have it in the season it would be away in. */
 const PASSING_SHARE = 0.1
@@ -259,7 +259,7 @@ const WINTER_MAX_SUMMER_SHARE = 0.015
  * bergfink, sidensvans, gråsiska and storskrake winter guests; blåmes,
  * kattuggla, tjäder and koltrast residents, with no season at all.
  */
-export function seasonKind(entry: TaxonEntry, window: readonly number[]): SeasonKind | null {
+function seasonKind(entry: TaxonEntry, window: readonly number[]): SeasonKind | null {
   const weeks = windowWeeks(entry, window)
   const total = weeks.reduce((sum, one) => sum + one, 0)
   if (total < MIN_REPORTS) return null

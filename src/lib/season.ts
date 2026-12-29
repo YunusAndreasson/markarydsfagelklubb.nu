@@ -16,8 +16,8 @@ import { stockholmYear, toStockholmInputValue } from "./stockholm-time"
  * Two weeks back and two ahead: "this time of year". A narrower window left
  * the block empty for weeks on end in late autumn, when little moves.
  */
-export const WINDOW_BEFORE = 14
-export const WINDOW_AFTER = 14
+const WINDOW_BEFORE = 14
+const WINDOW_AFTER = 14
 /** Each list stays short enough to read as a sentence's worth of birds. */
 export const MAX_PER_LIST = 6
 /**
@@ -26,7 +26,7 @@ export const MAX_PER_LIST = 6
  */
 export const SEASON_NOTE = "Datumen är medianen för de senaste tjugo åren."
 
-export type SeasonBird = {
+type SeasonBird = {
   id: number
   name: string
   sci: string

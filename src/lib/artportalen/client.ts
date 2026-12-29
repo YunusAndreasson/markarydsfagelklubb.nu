@@ -12,13 +12,13 @@ import type { SosRecord, SosTaxonAggregate } from "./types"
 const API = "https://api.artdatabanken.se/species-observation-system/v1"
 const PAGE_SIZE = 1000
 /** The search endpoint's hard limit; a single year of the kommun is well under it (4 420 at most). */
-export const SEARCH_CAP = 10_000
+const SEARCH_CAP = 10_000
 
 /**
  * Markaryds kommun (kommunkod 0767), birds (Aves), Artportalen only: species,
  * and the subspecies, populations and morphs that `aggregate.ts` counts as them.
  */
-export const KOMMUN_FILTER = {
+const KOMMUN_FILTER = {
   dataProvider: { ids: [1] },
   taxon: { ids: [4000104], includeUnderlyingTaxa: true, taxonCategories: COUNTED_CATEGORIES },
   geographics: { areas: [{ areaType: "Municipality", featureId: "767" }] },
@@ -58,7 +58,7 @@ export class RateLimited extends Error {
   }
 }
 
-export class SosError extends Error {}
+class SosError extends Error {}
 
 export type Client = ReturnType<typeof createClient>
 

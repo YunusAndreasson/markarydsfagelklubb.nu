@@ -59,7 +59,7 @@ export async function loadNavigation(db: SupabasePublicClient): Promise<SiteNavi
   return { available: true, tree, menu: buildSiteMenu(tree) }
 }
 
-export type ArticleSummary = {
+type ArticleSummary = {
   id: number
   slug: string
   title: string

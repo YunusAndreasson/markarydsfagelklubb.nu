@@ -50,7 +50,6 @@ export function currentInk() {
 }
 
 export const fontSans = "'Inter Variable', system-ui, sans-serif"
-export const fontDisplay = "'Alegreya Variable', Georgia, serif"
 
 export const MONTHS_SHORT = [
   "jan",

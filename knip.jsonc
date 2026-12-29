@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Run by hand, or by the skills in .claude.
+  "entry": ["scripts/**/*.{ts,mjs}", "!scripts/**/*.test.ts", ".claude/skills/**/*.mjs"],
+  // The Supabase CLI is installed on the machine, not in the project.
+  "ignoreBinaries": ["supabase"],
+  // A skill's script; it says how to install it.
+  "ignoreDependencies": ["playwright"],
+  "ignoreIssues": {
+    // Generated: `pnpm types:db`, and `shadcn add`, which writes a component whole.
+    "src/lib/database.types.ts": ["exports", "types"],
+    "src/components/ui/**": ["exports", "types"]
+  }
+}

@@ -72,7 +72,8 @@ const positiveInteger = (value: string | undefined): number =>
 
 type BodyPhoto = { image: TeaserImage; start: number; end: number }
 
-function* bodyPhotos(html: string, limit: number): Generator<BodyPhoto> {
+/** The site's own images in a stored body, in order, up to `limit`. */
+export function* bodyPhotos(html: string, limit: number): Generator<BodyPhoto> {
   if (limit <= 0) return
   let count = 0
   for (const match of html.matchAll(IMG_TAG)) {
@@ -102,16 +103,11 @@ function* bodyPhotos(html: string, limit: number): Generator<BodyPhoto> {
   }
 }
 
-/** The site's own images in a stored body, in order, up to `limit`. */
-export function bodyImages(html: string, limit = Number.POSITIVE_INFINITY): TeaserImage[] {
-  return Array.from(bodyPhotos(html, limit), ({ image }) => image)
-}
-
 export function isHeroWorthy(image: TeaserImage): boolean {
   return image.height > 0 && image.width >= HERO_WIDTH && image.width / image.height >= LANDSCAPE
 }
 
-export function coverImage(cover: MediaImage): TeaserImage {
+function coverImage(cover: MediaImage): TeaserImage {
   return {
     src: mediaFallbackUrl(cover),
     srcset: mediaSrcset(cover),

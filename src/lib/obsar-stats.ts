@@ -192,7 +192,7 @@ export function monthShares(years: readonly YearSummary[]): number[][] {
  * `formatDate`: midnight UTC would be 01:00 or 02:00 the same day, but noon
  * leaves no doubt.
  */
-export function localDay(date: string): string {
+function localDay(date: string): string {
   return `${date}T12:00:00Z`
 }
 
@@ -273,6 +273,6 @@ const DAY_MONTH = new Intl.DateTimeFormat("sv-SE", {
 })
 
 /** "11 november". */
-export function longDay(date: string): string {
+function longDay(date: string): string {
   return DAY_MONTH.format(new Date(localDay(date))).replace(" ", "\u00a0")
 }

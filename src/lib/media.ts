@@ -17,7 +17,7 @@ export const SITE_MEDIA_BUCKET = "site-media"
 export const SITE_MEDIA_PUBLIC_PREFIX = `${SUPABASE_ORIGIN}/storage/v1/object/public/${SITE_MEDIA_BUCKET}/`
 
 /** The widths generated at upload. Smaller originals are never upscaled. */
-export const IMAGE_WIDTHS = [480, 960, 1600] as const
+const IMAGE_WIDTHS = [480, 960, 1600] as const
 
 /** `sizes` for an image in the reading column (38rem, full width below it). */
 export const COLUMN_SIZES = "(min-width: 40rem) 38rem, 100vw"

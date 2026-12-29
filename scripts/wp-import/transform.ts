@@ -183,8 +183,6 @@ export type BodyResult = {
   html: string
   images: ImageNeed[]
   files: FileNeed[]
-  /** `<img>`s removed because no original could be identified. */
-  droppedImages: string[]
   /** Same-site page links made relative, so the redirect map answers them. */
   internalLinks: string[]
   captions: number
@@ -282,7 +280,6 @@ const FIGCAPTION = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i
 export function transformBody(html: string, context: ResolveContext): BodyResult {
   const images: ImageNeed[] = []
   const files: FileNeed[] = []
-  const droppedImages: string[] = []
   const internalLinks: string[] = []
   let captions = 0
 
@@ -325,7 +322,7 @@ export function transformBody(html: string, context: ResolveContext): BodyResult
         images.push({ source: src, hotlinked: true, guessed: false, image })
         return siteImageTag(image)
       }
-      droppedImages.push(src)
+      // No original could be identified.
       return ""
     })
 
@@ -393,7 +390,7 @@ export function transformBody(html: string, context: ResolveContext): BodyResult
     .replace(/<p[^>]*><\/p>/gi, "")
     .replace(/\n{3,}/g, "\n\n")
 
-  return { html: out, images, files, droppedImages, internalLinks, captions }
+  return { html: out, images, files, internalLinks, captions }
 }
 
 /**

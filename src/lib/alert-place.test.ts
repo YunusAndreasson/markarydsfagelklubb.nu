@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   type AlertPoint,
-  coarsePlace,
   distanceKm,
   isInsideKommun,
   KOMMUN_PLACE,
@@ -110,33 +109,33 @@ describe("nearestLocation", () => {
   })
 })
 
-describe("coarsePlace", () => {
+describe("the public label", () => {
   it("uses the lokal the reporter chose", () => {
     const alert = { ...point(56.48762, 13.64466), location_name: "Hammarsjön" }
-    expect(coarsePlace(alert, locations)).toBe("Hammarsjön")
+    expect(publicPlace(alert, locations).label).toBe("Hammarsjön")
   })
 
   it("ignores a blank lokal name rather than printing an empty place", () => {
     const alert = { ...point(56.48762, 13.64466), location_name: "   " }
-    expect(coarsePlace(alert, locations)).toBe("Nära Hualtet")
+    expect(publicPlace(alert, locations).label).toBe("Nära Hualtet")
   })
 
   it("names the nearest lokal for a free pin, which is most of the live data", () => {
-    expect(coarsePlace(point(56.48762, 13.64466), locations)).toBe("Nära Hualtet")
+    expect(publicPlace(point(56.48762, 13.64466), locations).label).toBe("Nära Hualtet")
   })
 
   it("falls back to the kommun when no lokal is close enough to describe the spot", () => {
     // Inside the kommun, 6.5 km from the nearest lokal.
-    expect(coarsePlace(point(56.62811, 13.49277), locations)).toBe(KOMMUN_PLACE)
+    expect(publicPlace(point(56.62811, 13.49277), locations).label).toBe(KOMMUN_PLACE)
   })
 
   it("says so plainly when the larm is from somewhere else entirely", () => {
-    expect(coarsePlace(point(55.58173, 13.02267), locations)).toBe(OUTSIDE_PLACE)
-    expect(coarsePlace(point(53.27044, -6.20498), locations)).toBe(OUTSIDE_PLACE)
+    expect(publicPlace(point(55.58173, 13.02267), locations).label).toBe(OUTSIDE_PLACE)
+    expect(publicPlace(point(53.27044, -6.20498), locations).label).toBe(OUTSIDE_PLACE)
   })
 
   it("handles the one live larm that carries no coordinate at all", () => {
-    expect(coarsePlace(point(null, null), locations)).toBe(UNKNOWN_PLACE)
+    expect(publicPlace(point(null, null), locations).label).toBe(UNKNOWN_PLACE)
   })
 
   it("drops even the lokal name for a protected species", () => {
@@ -149,12 +148,12 @@ describe("coarsePlace", () => {
         longitude: 13.72467,
         species_id: 4242,
       }
-      expect(coarsePlace(atLokal, locations)).toBe(KOMMUN_PLACE)
-      expect(coarsePlace({ ...atLokal, species_id: 1 }, locations)).toBe("Hammarsjön")
+      expect(publicPlace(atLokal, locations).label).toBe(KOMMUN_PLACE)
+      expect(publicPlace({ ...atLokal, species_id: 1 }, locations).label).toBe("Hammarsjön")
 
       // …and never claims the kommun for one seen somewhere else.
       const abroad: AlertPoint = { ...atLokal, latitude: 53.27044, longitude: -6.20498 }
-      expect(coarsePlace(abroad, locations)).toBe(OUTSIDE_PLACE)
+      expect(publicPlace(abroad, locations).label).toBe(OUTSIDE_PLACE)
     } finally {
       suppressed.delete(4242)
     }
@@ -185,7 +184,7 @@ describe("coarsePlace", () => {
       point(null, null),
     ]
     for (const alert of cases) {
-      const label = coarsePlace(alert, locations)
+      const label = publicPlace(alert, locations).label
       // A place name never contains a decimal number; a leaked lat/lng always does.
       expect(label, JSON.stringify(alert)).not.toMatch(/\d+[.,]\d/)
       for (const value of [alert.latitude, alert.longitude]) {

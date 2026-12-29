@@ -7,7 +7,7 @@ import { fontSans, formatNumber, lightInk, MONTHS_SHORT } from "./theme"
  * its figure's server-drawn SVG and caption were made from.
  */
 
-export type ArtkurvaData = {
+type ArtkurvaData = {
   year: number
   current: (number | null)[]
   previous: number[] | null
@@ -19,17 +19,17 @@ export type ArtkurvaData = {
 
 export type PhenologyData = { species: { name: string; weeks: number[] }[] }
 
-export type AccumulationData = {
+type AccumulationData = {
   points: { year: number; total: number; added: number }[]
   founded: number
 }
 
-export type HistoryData = {
+type HistoryData = {
   years: { year: number; reports: number; species: number; observers: number }[]
   marks: number[]
 }
 
-export type SeasonsData = { years: number[]; shares: number[][] }
+type SeasonsData = { years: number[]; shares: number[][] }
 
 /** One bird in "Flyttfåglarnas år" (built by `migration` in `lib/season.ts`). */
 export type MigrationRow = {
@@ -88,7 +88,7 @@ const dayMonthFormat = new Intl.DateTimeFormat("sv-SE", {
 })
 
 /** Day index (0 = 1 January) in a leap year, so 29 February has a name. */
-export function dayIndexLabel(index: number): string {
+function dayIndexLabel(index: number): string {
   return dayMonthFormat.format(new Date(Date.UTC(2024, 0, 1 + index)))
 }
 
@@ -121,7 +121,7 @@ function weekAxis(
 }
 
 /** "8–14 mars" for a week bin. */
-export function weekLabel(week: number): string {
+function weekLabel(week: number): string {
   const first = week * 7
   const last = week === 52 ? 365 : first + 6
   const [fromDay, fromMonth] = dayIndexLabel(first).split(" ")
@@ -558,7 +558,7 @@ function seasons(style: ChartStyle, data: SeasonsData, motion: boolean): ECharts
 }
 
 /** Pixel layout of "Flyttfåglarnas år", so the page can size the box before the script runs. */
-export const MIGRATION_LAYOUT = { row: 16, top: 28, gap: 44, bottom: 28 } as const
+const MIGRATION_LAYOUT = { row: 16, top: 28, gap: 44, bottom: 28 } as const
 
 /** The box's height in pixels for these panels. */
 export function migrationHeight(data: Pick<MigrationData, "panels">): number {

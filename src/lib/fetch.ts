@@ -1,5 +1,5 @@
 /** Every network call gets a deadline. */
-export const REQUEST_TIMEOUT_MS = 20_000
+const REQUEST_TIMEOUT_MS = 20_000
 
 /**
  * `fetch` has no timeout and neither does supabase-js, so a request that lands

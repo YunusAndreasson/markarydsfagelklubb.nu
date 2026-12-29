@@ -101,7 +101,7 @@ the home page leaves out its larm band, and Larm and Lokaler show the error
 page. The Obsar pages read local KV, which `pnpm obsar:seed` fills if you have
 an Artportalen API key.
 
-`pnpm verify` runs what CI runs: Biome, `astro check`, Vitest and the build.
+`pnpm verify` runs what CI runs: Biome, knip, `astro check`, Vitest and the build.
 `pnpm preview` builds the site and serves it from the real Worker, headers and
 redirects included. Production ships from the maintainer's machine, never from
 CI, and migrations are applied by hand, because the app's members are on the

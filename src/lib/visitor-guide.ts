@@ -22,7 +22,7 @@ import { startOfStockholmDay, stockholmYear, TIME_ZONE } from "./stockholm-time"
  * everywhere on the site). A link to a Swedish page says so with `hreflang`.
  */
 export type InlineLink = { text: string; href: string; hreflang?: SiteLang; external?: boolean }
-export type Inline = string | InlineLink | { latin: string }
+type Inline = string | InlineLink | { latin: string }
 export type Paragraph = readonly Inline[]
 
 export type GuideCopy = {

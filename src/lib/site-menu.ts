@@ -64,7 +64,7 @@ function obsarChildren(node: ObsarNode | undefined): MenuEntry[] {
 }
 
 /** Fills the two sections' lists; every other entry passes through. */
-export function withSections(menu: readonly MenuEntry[], tree: PageTree | null): MenuEntry[] {
+function withSections(menu: readonly MenuEntry[], tree: PageTree | null): MenuEntry[] {
   return menu.map((top) => {
     if (top.external) return top
     if (top.href === OBSAR) {

@@ -61,7 +61,7 @@ const PHOTO_ATTRIBUTES = [
  * hold an italic scientific name or a link. A photo without a caption stays an
  * image node, and the sanitizer stores an emptied caption's figure as one.
  */
-export const Figure = Node.create({
+const Figure = Node.create({
   name: "figure",
   group: "block",
   content: "inline*",
@@ -163,7 +163,7 @@ const SiteTable = Table.extend({
 })
 
 /** An iframe from one of the embed sources (src/lib/embeds.ts), and nothing else. */
-export const Embed = Node.create({
+const Embed = Node.create({
   name: "embed",
   group: "block",
   atom: true,
@@ -202,7 +202,7 @@ export const Embed = Node.create({
   },
 })
 
-export const EDITOR_HEADING_LEVELS = [2, 3, 4] as const
+const EDITOR_HEADING_LEVELS = [2, 3, 4] as const
 
 export const editorExtensions = [
   StarterKit.configure({

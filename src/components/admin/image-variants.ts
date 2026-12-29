@@ -8,7 +8,7 @@ import { type MediaFormat, planImageWidths } from "@/lib/media"
  * included, so a member's photo never publishes where it was taken.
  */
 
-export type ImageVariant = { width: number; height: number; blob: Blob }
+type ImageVariant = { width: number; height: number; blob: Blob }
 
 export type PreparedImage = {
   format: MediaFormat
@@ -20,7 +20,7 @@ export type PreparedImage = {
 }
 
 /** Anything bigger is almost certainly not a photo meant for the web. */
-export const MAX_SOURCE_BYTES = 40 * 1024 * 1024
+const MAX_SOURCE_BYTES = 40 * 1024 * 1024
 
 export const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp"
 

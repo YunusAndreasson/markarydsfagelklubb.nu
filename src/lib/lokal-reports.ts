@@ -25,10 +25,10 @@ export const REPORT_KM = 1
  * filed as "Markaryd" carries the whole town's 2 km and could be at any of a
  * dozen lokaler.
  */
-export const TRUSTED_METRES = 1000
+const TRUSTED_METRES = 1000
 
 /** How many species a lokal's line names, newest first. */
-export const REPORT_SPECIES = 5
+const REPORT_SPECIES = 5
 
 export type ReportLokal = { id: number; latitude: number | null; longitude: number | null }
 

@@ -26,7 +26,7 @@ import type { SupabaseServerClient } from "./supabase-server"
  */
 
 /** Supabase's cap per response. Any larm may need hiding, however old: a member can ask. */
-export const ADMIN_ALERT_LIMIT = 1000
+const ADMIN_ALERT_LIMIT = 1000
 
 export type AdminAlert = PublicAlert & { hidden: boolean; reason: string }
 

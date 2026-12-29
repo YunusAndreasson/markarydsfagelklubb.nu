@@ -17,17 +17,17 @@ import { countWord } from "./species-page"
  */
 
 /** "Nearly always": seen by this date in at least this share of the window's years. */
-export const MISSING_SHARE = 0.8
+const MISSING_SHARE = 0.8
 /** A window shorter than this has no "nearly always". */
-export const MIN_WINDOW = 15
+const MIN_WINDOW = 15
 /** A bird seen by this date in fewer of the window's years has no "usual share". */
-export const UNUSUAL_MIN_YEARS = 10
+const UNUSUAL_MIN_YEARS = 10
 /** "Ovanligt mycket" needs at least this many reports this year, "ovanligt lite" this many expected. */
-export const UNUSUAL_MIN_REPORTS = 10
+const UNUSUAL_MIN_REPORTS = 10
 /** Twice the usual, or half. */
-export const UNUSUAL_RATIO = 2
+const UNUSUAL_RATIO = 2
 /** The lists stay short. */
-export const MAX_PER_LIST = 6
+const MAX_PER_LIST = 6
 
 const firstDay = (year: number, data: TaxonYear) => dayOfYear(`${year}-${data.f}`)
 

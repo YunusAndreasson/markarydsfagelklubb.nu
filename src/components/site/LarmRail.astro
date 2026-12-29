@@ -34,18 +34,9 @@ interface Props {
   /** Species and when only, for the home page's band; the place is one tap away. */
   brief?: boolean
   prioritizeFirstPhoto?: boolean
-  /** h3 under a section heading (the default); h2 where the rail is the section's only list. */
-  headingLevel?: 2 | 3
 }
 
-const {
-  alerts,
-  sizes,
-  layout,
-  brief = false,
-  prioritizeFirstPhoto = false,
-  headingLevel = 3,
-} = Astro.props
+const { alerts, sizes, layout, brief = false, prioritizeFirstPhoto = false } = Astro.props
 const priorityIndex = prioritizeFirstPhoto ? alerts.findIndex((alert) => alert.photoUrl) : -1
 const now = new Date()
 
@@ -92,7 +83,7 @@ const taken = takenTransitionNames(Astro.locals)
                 count={alert.count}
                 rarity={alert.rarity}
                 href={`/larm/${alert.id}`}
-                level={headingLevel}
+                level={3}
                 word={false}
               />
               {alert.rarity <= RARITY_WORTH_SAYING && (

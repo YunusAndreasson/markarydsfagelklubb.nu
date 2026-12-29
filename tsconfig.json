@@ -3,6 +3,9 @@
   "include": [".astro/types.d.ts", ".cloudflare/types", "**/*"],
   "exclude": ["dist", "worker-configuration.d.ts"],
   "compilerOptions": {
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "paths": {

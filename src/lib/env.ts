@@ -7,7 +7,7 @@
  * opaque permission error on every request, which is far harder to diagnose
  * than a loud 500.
  */
-export type ServerEnv = {
+type ServerEnv = {
   supabaseUrl: string
   supabasePublishableKey: string
 }
@@ -57,7 +57,7 @@ export function parseServerEnv(source: EnvSource): ServerEnvResult {
   return { ok: true, env: { supabaseUrl, supabasePublishableKey } }
 }
 
-export type AlertsEnv = {
+type AlertsEnv = {
   supabaseUrl: string
   /**
    * An `sb_secret_*` key. It bypasses RLS on the database the live app shares,
@@ -104,7 +104,7 @@ export function parseAlertsEnv(source: EnvSource): AlertsEnvResult {
   return { ok: true, env: { supabaseUrl, supabaseSecretKey } }
 }
 
-export type ArtportalenEnv = {
+type ArtportalenEnv = {
   /**
    * The personal subscription key for SLU's Species Observation System. Only
    * the scheduled jobs use it, through `artportalen/client.ts`; no page or

@@ -202,7 +202,7 @@ const SEASON_SHARE = 0.15
  */
 const EMPTY_SEASON_SHARE = 0.02
 /** Fewer reports than this say nothing about when it is seen: one berguv isn't "mest på våren". */
-export const SEASON_MIN_REPORTS = 5
+const SEASON_MIN_REPORTS = 5
 
 const SEASON_NAMES = [
   ["på vintern", "vintern"],

@@ -34,10 +34,10 @@ export const FAST_CRON = "*/30 * * * *"
 export const NIGHTLY_CRON = "17 3 * * *"
 
 /** How far back "Senaste fynden" reaches, and how many it keeps. */
-export const RECENT_DAYS = 30
-export const RECENT_MAX = 400
+const RECENT_DAYS = 30
+const RECENT_MAX = 400
 /** Past years refreshed per night: all of history about once a week. */
-export const YEARS_PER_NIGHT = 8
+const YEARS_PER_NIGHT = 8
 
 const EMPTY_META: Meta = { cursor: null, lastFast: null, lastNightly: null, lastError: null }
 

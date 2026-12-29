@@ -15,7 +15,7 @@ import boundary from "../data/markaryd-boundary.json"
  * those coordinates repeat exactly — a member reporting from their own garden
  * day after day. That is why a protected species (rung 1) gets **no position
  * and no lokal at all**, only the kommun, and why `alert-place.test.ts` asserts
- * that {@link coarsePlace}'s label never carries a coordinate on any rung.
+ * that {@link publicPlace}'s label never carries a coordinate on any rung.
  *
  * The label's ladder, in order:
  *
@@ -237,9 +237,4 @@ export function publicPlace<L extends NamedLocation>(
     lokal: null,
     position,
   }
-}
-
-/** The public place label for one larm. Never a coordinate. */
-export function coarsePlace(alert: AlertPoint, locations: readonly NamedLocation[]): string {
-  return publicPlace(alert, locations).label
 }

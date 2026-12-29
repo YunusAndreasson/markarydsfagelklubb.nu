@@ -25,7 +25,6 @@ interface Props {
    * names each line where end labels would collide.
    */
   legend?: LegendItem[]
-  class?: string
 }
 
 type LegendItem = { label: string; color: string; kind?: "line" | "band"; weight?: number }
@@ -38,11 +37,10 @@ const {
   height,
   inset = "0",
   legend,
-  class: className,
 } = Astro.props
 ---
 
-<figure class:list={["chart-figure flex min-w-0 flex-col gap-3", className]}>
+<figure class="chart-figure flex min-w-0 flex-col gap-3">
   {
     legend && legend.length > 0 && (
       <ul class="type-label flex flex-wrap gap-x-5 gap-y-1" aria-hidden="true">

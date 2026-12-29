@@ -13,10 +13,6 @@ import type { SupabaseServerClient } from "./supabase-server"
  */
 
 type Tables = Database["public"]["Tables"]
-export type ArticleRow = Tables["articles"]["Row"]
-export type EventRow = Tables["events"]["Row"]
-export type PageRecord = Tables["pages"]["Row"]
-export type CategoryRow = Tables["categories"]["Row"]
 export type MediaRow = Tables["media"]["Row"]
 
 export type WriteResult<T = null> =

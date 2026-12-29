@@ -154,17 +154,6 @@ export function findBySpelling(slug: string, species: readonly SpeciesRef[]): Sp
   return species.find((one) => one.altSlug === slug) ?? null
 }
 
-/** The species page for an app species id — a larm's link to its bird. */
-export function speciesForApp(appId: number, species: readonly SpeciesRef[]): SpeciesRef | null {
-  return species.find((one) => one.appId === appId) ?? null
-}
-
-/** The species page for a Swedish name, as Artportalen or the app writes it. */
-export function speciesNamed(name: string, species: readonly SpeciesRef[]): SpeciesRef | null {
-  const wanted = normal(name)
-  return species.find((one) => normal(one.name) === wanted) ?? null
-}
-
 /**
  * Taxon id → slug, for linking many Artportalen rows at once (Årslistan's 150).
  * By id, not name: the two sources don't always spell a bird the same way.

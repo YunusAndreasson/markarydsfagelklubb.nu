@@ -29,7 +29,7 @@ const LABELS = [
 ] as const satisfies Record<RarityLevel, string>
 
 /** At or below this level, the site gives a larm colour. */
-export const RARE_THRESHOLD = 1
+const RARE_THRESHOLD = 1
 
 /**
  * At or below this level, the feed prints the word at all.

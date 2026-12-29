@@ -12,7 +12,7 @@ import { isRare } from "./rarity"
  * and whether it is rare. No observer, no photo.
  */
 
-export type LarmPinAlert = { id: string; species: string; rare: boolean }
+type LarmPinAlert = { id: string; species: string; rare: boolean }
 
 export type LarmPin = PublicPosition & {
   /** Newest first. Several when larm were sent from the very same point. */

@@ -23,28 +23,28 @@ export const SPECIES_CATEGORY = 17
  * is klippduva) and Morfotyp (a white jaktfalk). Hybrids, genera, families and
  * "a or b" complexes name no one species, so they count for none.
  */
-export const BELOW_SPECIES = [18, 23, 32] as const
+const BELOW_SPECIES = [18, 23, 32] as const
 /** What the jobs ask Artportalen for. */
 export const COUNTED_CATEGORIES = [SPECIES_CATEGORY, ...BELOW_SPECIES]
 
-export const LEAGUE_CURVES = 20
+const LEAGUE_CURVES = 20
 /** A year with at most this many reports of a species keeps their days (`SpeciesYear.days`). */
 export const SPARSE_REPORTS = 10
-export const TOP_LOCALITIES = 15
+const TOP_LOCALITIES = 15
 
 /**
  * Artportalen writes local time with an offset ("2026-01-13T10:00:00+01:00"),
  * so the date part is already the Swedish date.
  */
-export function localDate(iso: string): string {
+function localDate(iso: string): string {
   return iso.slice(0, 10)
 }
 
-export function isLeapYear(year: number): boolean {
+function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 }
 
-export function daysInYear(year: number): number {
+function daysInYear(year: number): number {
   return isLeapYear(year) ? 366 : 365
 }
 
@@ -152,9 +152,9 @@ function speciesOf(record: SosRecord, named: Map<number, Species>): Species | nu
 }
 
 /** A report before this day of the year (1 March) can be a bird that wintered. */
-export const WINTER_UNTIL = 60
+const WINTER_UNTIL = 60
 /** …when nothing else is reported for this many days after it. */
-export const WINTER_GAP_DAYS = 21
+const WINTER_GAP_DAYS = 21
 
 /**
  * The year's spring arrival from its sorted report dates. A summer bird that

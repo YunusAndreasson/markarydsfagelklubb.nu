@@ -3,7 +3,7 @@
  * lowercase a–z, digits, single hyphens between them.
  */
 
-export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 /** Long enough for any real title, short enough to type. */
 export const SLUG_MAX_LENGTH = 96

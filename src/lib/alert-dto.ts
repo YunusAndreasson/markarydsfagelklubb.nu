@@ -132,7 +132,7 @@ export type AlertRow = {
 }
 
 /** Where a larm's photo is served from. Never the storage path. */
-export function alertPhotoUrl(id: string): string {
+function alertPhotoUrl(id: string): string {
   return `/larm/bild/${id}`
 }
 

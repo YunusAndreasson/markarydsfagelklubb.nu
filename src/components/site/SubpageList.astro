@@ -11,7 +11,7 @@ import { ArrowUpRight } from "lucide-react"
  * site (a visitor page's "On OpenStreetMap"), with the outbound arrow the
  * header's panels use.
  */
-export interface Subpage {
+interface Subpage {
   href: string
   title: string
   description?: string | null
@@ -27,23 +27,20 @@ export interface Subpage {
 
 interface Props {
   pages: Subpage[]
-  /** h3 for each title under a section heading; none in a list of hits. */
-  headingLevel?: 3 | null
 }
 
-const { pages, headingLevel = 3 } = Astro.props
-const Title = headingLevel ? "h3" : "p"
+const { pages } = Astro.props
 ---
 
 <ul class="flex measure flex-col gap-5">
   {
     pages.map((page) => (
       <li class="flex flex-col gap-0.5">
-        <Title class="type-item">
+        <h3 class="type-item">
           <a href={page.href} hreflang={page.hreflang} class="title-link">
             {page.title}
           </a>
-        </Title>
+        </h3>
         {page.description && <p class="text-muted-foreground">{page.description}</p>}
         {page.action && (
           <a href={page.action.href} class="action-link gap-1">

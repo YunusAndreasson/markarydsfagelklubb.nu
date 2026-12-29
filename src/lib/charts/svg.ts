@@ -12,7 +12,7 @@
 
 const round = (value: number) => Math.round(value * 10) / 10
 
-export type Bar = { value: number; mark?: boolean }
+type Bar = { value: number; mark?: boolean }
 
 export type BarsOptions = {
   bars: readonly Bar[]
@@ -50,7 +50,7 @@ export function barsSvg({
   ])
 }
 
-export type Line = {
+type Line = {
   values: readonly (number | null)[]
   color: string
   width?: number

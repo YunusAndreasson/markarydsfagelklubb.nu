@@ -18,9 +18,9 @@ import { formatDate } from "@/lib/stockholm-time"
  */
 
 /** Days either side of today. */
-export const WINDOW_DAYS = 7
+const WINDOW_DAYS = 7
 /** A prefix this rare or rarer counts. */
-export const RARE_UP_TO = 2
+const RARE_UP_TO = 2
 /** Birds the section shows, two columns of four. */
 export const PAST_SHOWN = 8
 /**
@@ -30,7 +30,7 @@ export const PAST_SHOWN = 8
 export const PAST_NOTE =
   "Sällsynta fåglar som setts i kommunen de här dagarna tidigare år. Siffran är artens prefix, från 0 för de sällsyntaste till 5 för de allmänna."
 
-export type PastSighting = { year: number; date: string }
+type PastSighting = { year: number; date: string }
 
 export type PastSpecies = {
   taxonId: number

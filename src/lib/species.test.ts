@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  type AppSpecies,
-  buildSpecies,
-  findBySpelling,
-  findSpecies,
-  speciesForApp,
-  speciesNamed,
-  taxonSlugs,
-} from "./species"
+import { type AppSpecies, buildSpecies, findBySpelling, findSpecies, taxonSlugs } from "./species"
 
 const app = (
   id: number,
@@ -160,11 +152,9 @@ describe("lookups", () => {
     [app(7, "Kungsfiskare", "Alcedo atthis", 2, 3)]
   )
 
-  it("finds by slug, app id, name and taxon id", () => {
+  it("finds by slug and taxon id", () => {
     expect(findSpecies("kungsfiskare", list)?.appId).toBe(7)
     expect(findSpecies("nope", list)).toBeNull()
-    expect(speciesForApp(7, list)?.slug).toBe("kungsfiskare")
-    expect(speciesNamed("KUNGSFISKARE", list)?.slug).toBe("kungsfiskare")
     expect(taxonSlugs(list).get(100004)).toBe("kungsfiskare")
   })
 })

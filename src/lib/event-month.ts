@@ -59,11 +59,6 @@ export function monthRange(month: Month): MonthRange {
   }
 }
 
-/** Whether a month page exists to link to. */
-export function isWithinRange({ year }: Month): boolean {
-  return year >= FIRST_YEAR && year <= LAST_YEAR
-}
-
 /**
  * The months a month page links to at its foot: the nearest ones with something
  * in them, given when the last event before the month and the first after it

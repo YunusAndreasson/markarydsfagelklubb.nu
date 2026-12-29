@@ -94,7 +94,7 @@ export function capHeadline(title: string, max = HEADLINE_MAX): string {
   return `${words.replace(/[\s,.;:–—-]+$/u, "")}…`
 }
 
-type ArticleFacts = { title: string; published_at: string; updated_at: string }
+type ArticleFacts = { title: string; published_at: string }
 
 /**
  * One article, with the club as its author and publisher. No `dateModified`:

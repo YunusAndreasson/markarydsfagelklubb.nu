@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { type MediaImage, SITE_MEDIA_PUBLIC_PREFIX } from "./media"
 import {
-  bodyImages,
+  bodyPhotos,
   isHeroWorthy,
   leadOpening,
   liftHero,
@@ -36,7 +36,10 @@ function edited(name: string, width: number, height: number, alt = ""): string {
   return `<img src="${url(name, 960)}" alt="${alt}" width="${width}" height="${height}" srcset="${url(name, 480)} 480w, ${url(name, 960)} 960w" sizes="(min-width: 40rem) 38rem, 100vw" loading="lazy" />`
 }
 
-describe("bodyImages", () => {
+describe("bodyPhotos", () => {
+  const bodyImages = (html: string, limit = Number.POSITIVE_INFINITY) =>
+    Array.from(bodyPhotos(html, limit), ({ image }) => image)
+
   it("reads attributes by name, whichever order they were written in", () => {
     for (const tag of [
       imported("a", 2560, 1707, "Sävsparv"),

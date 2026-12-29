@@ -27,7 +27,4 @@ export async function readObsarYear(kv: Kv | null, year: number, thisYear: numbe
   return { years: [...years], stats: stats ?? null }
 }
 
-export { OBSAR_PAGES } from "@/lib/obsar"
 export { store }
-
-export const ARTPORTALEN_REPORT_URL = "https://www.artportalen.se/"

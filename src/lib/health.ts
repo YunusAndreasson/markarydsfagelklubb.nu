@@ -1,7 +1,7 @@
 import { createFetchWithTimeout } from "./fetch"
 
 /** Short: the smoke test after every deploy waits on this, and retries. */
-export const HEALTH_TIMEOUT_MS = 5_000
+const HEALTH_TIMEOUT_MS = 5_000
 
 export type SupabaseHealth = "ok" | "rejected" | "unreachable" | "misconfigured"
 

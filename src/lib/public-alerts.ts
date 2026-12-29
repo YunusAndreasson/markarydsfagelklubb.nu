@@ -124,8 +124,7 @@ async function loadObservers(backend: AlertsBackend): Promise<LarmResult<Map<str
 
 type Context = {
   hidden: string[]
-  locations: LokalRow[]
-  /** The same rows with their slugs, built once, for the place's link. */
+  /** With their slugs, built once, for the place's link. */
   lokaler: Lokal[]
   observers: Map<string, string>
 }
@@ -141,7 +140,6 @@ async function loadContext(backend: AlertsBackend): Promise<LarmResult<Context>>
     ok: true,
     value: {
       hidden: hidden.value,
-      locations: locations.value,
       lokaler: buildLokaler(locations.value),
       observers: observers.value,
     },

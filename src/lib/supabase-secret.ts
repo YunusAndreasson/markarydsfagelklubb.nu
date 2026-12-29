@@ -30,7 +30,7 @@ import { readAlertsEnv } from "./worker-env"
  * pulled it in would fail to resolve rather than ship.
  */
 
-export type SupabaseSecretClient = SupabaseClient<Database>
+type SupabaseSecretClient = SupabaseClient<Database>
 
 /** The app's private bucket. Photos are streamed out of it, never linked to. */
 const USER_UPLOADS_BUCKET = "user-uploads"

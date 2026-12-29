@@ -66,7 +66,7 @@ export type LarmPoint = {
 }
 
 /** How many species an active lokal's "Nyss:" line names, newest first. */
-export const RECENT_SPECIES = 5
+const RECENT_SPECIES = 5
 
 export type LokalRelation = "at" | "near" | "elsewhere"
 
