@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { APP_CHANGELOG, APP_CHANGELOG_PATH } from "./app-changelog"
 import { buildPageTree, type PageRow } from "./page-tree"
 import { renderSitemap, type SitemapSources, sitemapEntries } from "./sitemap"
 
@@ -77,6 +78,7 @@ describe("sitemapEntries", () => {
       "/lokaler",
       "/om-foreningen/anvandarvillkor-markaryds-fagelklubb-appen",
       "/om-foreningen/integritetspolicy-markaryds-fagelklubb-appen",
+      ...(APP_CHANGELOG.length > 0 ? [APP_CHANGELOG_PATH] : []),
       "/en",
       "/de",
       "/om-foreningen",

@@ -1,3 +1,4 @@
+import { APP_CHANGELOG, APP_CHANGELOG_PATH } from "./app-changelog"
 import { OBSAR_PAGES } from "./obsar"
 import type { PageTree } from "./page-tree"
 import { escapeXml } from "./rss"
@@ -62,6 +63,8 @@ const FIXED_PATHS = [
   "/lokaler",
   "/om-foreningen/anvandarvillkor-markaryds-fagelklubb-appen",
   "/om-foreningen/integritetspolicy-markaryds-fagelklubb-appen",
+  // 404 until the app's changelog has its first entry.
+  ...(APP_CHANGELOG.length > 0 ? [APP_CHANGELOG_PATH] : []),
   // The visitor pages, which name each other with hreflang in their heads.
   "/en",
   "/de",

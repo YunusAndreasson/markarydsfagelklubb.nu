@@ -16,6 +16,7 @@ import AppLinks from "@/components/site/AppLinks.astro"
 import EmailLink from "@/components/site/EmailLink.astro"
 import SiteHeader from "@/components/site/SiteHeader.astro"
 import BaseLayout from "@/layouts/base.astro"
+import { APP_CHANGELOG, APP_CHANGELOG_PATH } from "@/lib/app-changelog"
 import { APP_STORE_URL, GOOGLE_PLAY_URL } from "@/lib/app-stores"
 import { SITE_ORIGIN } from "@/lib/canonical-host"
 import type { Alternate, SiteLang } from "@/lib/languages"
@@ -127,6 +128,9 @@ const footerGroups = [
         label: "Integritetspolicy",
         href: "/om-foreningen/integritetspolicy-markaryds-fagelklubb-appen",
       },
+      ...(APP_CHANGELOG.length > 0
+        ? [{ label: "Ändringar i appen", href: APP_CHANGELOG_PATH }]
+        : []),
       {
         label: "Användarvillkor",
         href: "/om-foreningen/anvandarvillkor-markaryds-fagelklubb-appen",

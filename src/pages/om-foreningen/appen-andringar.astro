@@ -1,0 +1,38 @@
+---
+export const prerender = false
+
+import LegalPage from "@/components/site/LegalPage.astro"
+import { APP_CHANGELOG } from "@/lib/app-changelog"
+import { loadNavigation } from "@/lib/public-content"
+
+// Rendered by the Worker, not prerendered, so that it can answer 404 while the
+// changelog is empty; the footer and the sitemap leave it out then too.
+if (APP_CHANGELOG.length === 0) return new Response(null, { status: 404 })
+
+const { db } = Astro.locals
+if (!db) return new Response(null, { status: 500 })
+
+const { menu } = await loadNavigation(db)
+
+const monthYear = new Intl.DateTimeFormat("sv-SE", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+})
+const when = (date: string) => {
+  const text = monthYear.format(new Date(date))
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+---
+
+<LegalPage title="Ändringar i appen" description="Vad som har ändrats i Markaryds Fågelklubbs app, version för version." menu={menu}>
+  {APP_CHANGELOG.map((release) => (
+    <Fragment>
+      <h2>{release.version}</h2>
+      <p class="type-caption"><time datetime={release.date}>{when(release.date)}</time></p>
+      <ul>
+        {release.notes.map((note) => <li>{note}</li>)}
+      </ul>
+    </Fragment>
+  ))}
+</LegalPage>

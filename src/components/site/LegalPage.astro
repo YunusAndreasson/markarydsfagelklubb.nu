@@ -1,21 +1,24 @@
 ---
 import PageHeader from "@/components/site/PageHeader.astro"
 import SiteLayout from "@/layouts/site.astro"
+import type { MenuEntry } from "@/lib/page-tree"
 
 /**
  * The app's legal pages: prerendered, so they answer without the database,
  * like the 404. The menu is the layout's fixed top level (FALLBACK_MENU),
- * since the page tree can't be read at build time.
+ * since the page tree can't be read at build time. The app's changelog, rendered
+ * by the Worker, shares the layout and passes the menu it read.
  */
 interface Props {
   title: string
   description: string
+  menu?: MenuEntry[]
 }
 
-const { title, description } = Astro.props
+const { title, description, menu = [] } = Astro.props
 ---
 
-<SiteLayout title={title} description={description} menu={[]}>
+<SiteLayout title={title} description={description} menu={menu}>
   <article class="page-stack">
     <PageHeader title={title} />
     <div class="at-text flex flex-col gap-8">

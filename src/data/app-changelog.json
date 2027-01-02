@@ -1,0 +1,13 @@
+[
+  {
+    "version": "1.1.5",
+    "date": "2026-11",
+    "notes": [
+      "Larm kan öppnas direkt från en lokal, och nålar på kartan får namn.",
+      "Val, reglage och listor använder systemets egna kontroller.",
+      "Rapportformuläret ligger kvar ovanför tangentbordet och låser sig medan det sparas.",
+      "Foton beskärs inte längre och behåller sin storlek.",
+      "Appen klarar sig bättre utan uppkoppling."
+    ]
+  }
+]
